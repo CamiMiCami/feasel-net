@@ -1,0 +1,576 @@
+\section{Results}
+\label{ch:Results}
+
+This chapter presents the experimental results obtained through the integration of FeaSel-Net 
+into a high-dimensional HSI pipeline. 
+Rather than focusing primarily on prediction performance, the primary objective is to evaluate the 
+applicability and effectiveness of FeaSel-Net for spectral 
+feature selection in the context of HSI data.
+
+The experiments follow the training procedure and workflow outlined in Chapter~\ref{ch:Methods}, 
+using the HeiPorSPECTRAL and field dataset. Key evaluation aspects 
+include the stability and efficiency of the training process, the dimensionality reduction 
+achieved through feature selection, and the consistency of selected 
+spectral bands across different runs. Where relevant, the classification performance after 
+feature selection is also reported to validate that predictive 
+capabilities are preserved.
+
+\subsection{Hyperparameter Optimization and Training Behavior}
+\label{sec:training_hyperparameter_optimization}
+
+As described in Section~\ref{subsec:training_procedure}, hyperparameter optimization was evaluated 
+in two stages to ensure stable training performance prior to introducing feature selection. 
+This section presents the outcome of these experiments, which aims to validate that the core 
+classifier architectures based on VGG-like and ResNet designs can be trained effectively on the 
+high-dimensional hyperspectral input. All experiments in this phase were conducted without the 
+FeaSel-Net selection mechanism and without data augmentation, in order to isolate and evaluate 
+the core training procedure. For clarity in figures and tables, model configurations are labeled 
+using the following naming convention: \texttt{vgg\_<filters>\_<blocks>\_<dense>\_<dropout>\_<$L2$>} 
+or \texttt{resnet\_...}, where each component reflects the corresponding hyperparameter value.
+For example, \texttt{vgg\_4\_5\_128\_0.3\_0.001} denotes a VGG-like model with 4 base filters, 
+5 convolutional blocks, 128 dense units, a dropout rate of 0.3, and an $L2$ regularization coefficient of 0.001.
+
+\subsubsection{Initial Grid Search}
+\label{subsec:grid_search_results}
+
+To gain a first understanding of suitable hyperparameter ranges for both the VGG-like and 
+ResNet architectures, a manual grid search was performed. This preliminary step aimed to 
+identify regions of the hyperparameter space that result in stable convergence and satisfactory 
+validation performance. Based on these experiments, a common set of effective parameter ranges 
+was identified across both model types. In total, 7 grid search runs were conducted for the 
+VGG-like model and 8 for the ResNet model, each covering various combinations of key 
+architectural and regularization parameters.
+
+\begin{table}[htbp]
+    \centering
+    \label{tab:grid_search_ranges}
+    \begin{tabular}{l c}
+        \toprule
+        \textbf{Hyperparameter} & \textbf{Effective Values} \\
+        \midrule
+        Base filters & 3 to 5 \\
+        Dense units & 128 or 256 \\
+        Dropout rate & 0.2 to 0.4 (step size: 0.1) \\
+        $L2$ regularization coefficient & 0.001 or 0.002 \\
+        Number of convolutional blocks & 3 to 5 \\
+        \bottomrule
+    \end{tabular}
+    \caption[Effective hyperparameter ranges identified during grid search.]
+    {Effective hyperparameter ranges identified during manual grid search for both VGG- 
+    and ResNet architectures.}
+\end{table}
+
+Figures~\ref{fig:vgg_grid_runs} and~\ref{fig:resnet_grid_runs} show representative training curves 
+for the VGG-like and ResNet models, respectively. Each figure compares a run with good 
+convergence to one with poor performance, highlighting the influence of hyperparameter selection.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\textwidth]{graphic/vgg_grid.png}
+    \caption[Selected grid search runs for the VGG-like model.]
+    {Selected grid search runs for the VGG-like model: comparison between a well-performing configuration 
+    (blue) and a poorly performing one (red). The blue run demonstrates stable convergence, while the red run 
+    shows unstable training behavior, likely caused by an overly deep architecture with too few filters and an 
+    excessively high dropout rate, leading to underfitting and overall instability during training.}
+    \label{fig:vgg_grid_runs}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\textwidth]{graphic/resnet_grid.png}
+    \caption [Selected grid search runs for the ResNet model.]
+    {Selected grid search runs for the ResNet model: comparison between a well-performing configuration 
+    (blue) and a poorly performing one (red). The blue run demonstrates stable convergence, while the red 
+    run exhibits poor convergence and overfitting, due to suboptimal depth or an unsuitable combination of residual 
+    blocks and regularization settings.}
+    \label{fig:resnet_grid_runs}
+\end{figure}
+
+The effective configurations identified in this phase served as the foundation for the 
+narrowed search space used in the subsequent \textsc{Bayes}ian optimization.
+
+\subsubsection{Bayesian Hyperparameter Optimization}
+\label{subsec:bayes_opt_results}
+
+Following the initial grid search, \textsc{Bayes}ian optimization was employed to refine the architectures 
+based on the previously identified hyperparameter ranges. The \textsc{Bayes}ian optimization was carried out using 
+a W\&B sweep, enabling automated exploration of the reduced search space 
+while tracking performance metrics across all training runs. In total, 22 sweep runs were performed 
+for the VGG-like model and 21 for the ResNet model.
+
+Within the narrowed search domain explored during \textsc{Bayes}ian optimization, training runs exhibited 
+reduced accuracy variance compared to the grid search phase. Most configurations led to similar convergence 
+and comparable validation accuracy.
+
+\paragraph{VGG-like Model Results}
+
+The VGG-like architecture demonstrated consistently strong training performance across multiple \textsc{Bayes}ian optimization 
+runs within the reduced search space. Although the models successfully reached high training accuracy, the 
+final validation accuracy exhibited a broader range, with the maximum observed difference in peak validation accuracy across runs 
+was approximately \textbf{4 percentage points}. This spread indicates that, while training was generally effective, the 
+architecture remained sensitive to certain hyperparameter configurations and data splits.
+
+Figure~\ref{fig:vgg_bayes} presents representative training curves from the \textsc{Bayes}ian sweep. The training 
+accuracy increases steadily across runs, but the validation accuracy fluctuates noticeably and does not 
+stabilize in a narrow range. These fluctuations may result from batch normalization effects or limited data 
+size. Nonetheless, the models reached to competitive performance 
+levels above $90\%$ without signs of overfitting, supporting the robustness of the architecture for this task. To balance 
+accuracy and efficiency, the configuration with the fewest trainable parameters among the top performers was 
+selected for subsequent experiments (see Table~\ref{tab:final_model_selection}).
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\textwidth]{graphic/vgg_bayes.png}
+    \caption[Representative training curves for the VGG-like model during the W\&B \textsc{Bayes}ian sweep.]
+    {Example runs from the W\&B \textsc{Bayes}ian sweep using the VGG-like model. 
+    While all runs reached both high training and validation accuracy, validation accuracy exhibits 
+    noticeable fluctuations and a broader spread in final performance.}
+    \label{fig:vgg_bayes}
+\end{figure}
+
+\paragraph{ResNet Model Results}
+
+Similar to the VGG-like model, the ResNet architecture exhibited consistently strong training behavior across 
+the \textsc{Bayes}ian optimization runs. However, validation accuracy fluctuated noticeably throughout 
+training, and the best-performing configurations varied in their peak performance. The maximum observed 
+difference in peak validation accuracy across runs was approximately \textbf{4 percentage points}, suggesting 
+that the model's generalization performance remained somewhat sensitive to hyperparameter settings and data 
+splits.
+
+Figure~\ref{fig:resnet_bayes} presents representative training curves from the W\&B sweep. While training 
+accuracy increased steadily, validation accuracy exhibited visible fluctuations across epochs and runs. These 
+variations may be due to the architectural complexity of the residual blocks, interaction effects introduced 
+by batch normalization, or the limited size and diversity of the dataset. Despite this instability, the models 
+reached validation performance levels above $90\%$ without indications of overfitting. As in the VGG case, the 
+configuration with the fewest trainable parameters among the top-performing models was chosen for further 
+evaluation to improve computational efficiency (see Table~\ref{tab:final_model_selection}).
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\textwidth]{graphic/resnet_bayes.png}
+    \caption[Representative training curves for the ResNet model during the W\&B \textsc{Bayes}ian sweep.]
+    {Representative training curves for the ResNet model during the W\&B \textsc{Bayes}ian sweep. 
+    Validation accuracy exhibits visible fluctuations across runs, but all configurations reached 
+    toward similarly high-performance levels by the end of training.}
+    \label{fig:resnet_bayes}
+\end{figure}
+
+
+\paragraph{Final Model Selection}
+
+Since the top-performing configurations obtained during the \textsc{Bayes}ian sweep yielded similar validation 
+performance, the final models were selected based on simplicity and computational efficiency. For 
+both architectures, the configuration with the smallest number of trainable parameters among the well-performing 
+runs was chosen. This decision prioritizes faster inference and lower computational overhead both important when 
+integrating the feature selection mechanism in the next phase.
+
+\begin{table}[htbp]
+\centering
+\begin{tabular}{lcc}
+\toprule
+\textbf{Hyperparameter} & \textbf{VGG-like} & \textbf{ResNet} \\
+\midrule
+Base filters                 & 3   & 3 \\
+Dense units                 & 128 & 128 \\
+Dropout rate                & 0.3 & 0.3 \\
+$L2$ regularization coefficient & 0.002 & 0.002 \\
+Number of blocks            & 3   & 4 \\
+\bottomrule
+\end{tabular}
+\caption{Final selected hyperparameters for VGG-like and ResNet models.}
+\label{tab:final_model_selection}
+\end{table}
+
+It is important to highlight that the primary goal of this phase was not to find the perfect model, but rather a 
+sufficient one capable of reaching a reasonable validation accuracy. This is because the core focus of this work lies in the 
+integration and evaluation of FeaSel-Net. As detailed in Section~\ref{sec:FeaSel-Net-CNN}, the feature selection 
+mechanism includes a validation threshold criterion, ensuring that only models with strong classification potential during training
+are considered in the FeaSel-Net evaluation stages. Therefore, fluctuations or peaks in validation metrics were considered secondary, 
+as long as the overall trend demonstrated sufficient capacity to generalize.
+
+\subsubsection{Augmentation Evaluation}
+\label{sec:augmentation_evaluation}
+
+In this follow-up test, the effect of simple data augmentations like random horizontal and vertical flips was 
+evaluated using the best-performing hyperparameter configurations identified in the previous section. All 
+other training parameters remained fixed to isolate the influence of augmentation on model behavior.
+
+Figure \ref{fig:vgg_aug} and \ref{fig:resnet_aug} compares the training dynamics of both VGG-like and ResNet models, 
+with and without augmentation. While minor fluctuations in validation accuracy can be observed, 
+no substantial benefit from augmentation was found. Training reached high accuracy in all cases, and final 
+validation performance was comparable across the runs.
+
+Interestingly, while data augmentation is often beneficial in image-based deep learning tasks, its limited
+impact in this work may be attributed to the high dimensionality and spectral redundancy inherent to
+hyperspectral data. Additionally, medical and biological imaging datasets are typically acquired under
+standardized conditions, with consistent sensor positioning and controlled illumination. As a result,
+common spatial augmentations such as flips or rotations may not introduce meaningful variability, while
+augmentations like random noise are inappropriate due to the controlled nature of data acquisition.
+These factors likely contribute to the minimal performance gains observed in this context.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\textwidth]{graphic/vgg_aug.png}
+    \caption[Effect of data augmentation on the VGG-like model.]
+    {Effect of data augmentation on the VGG-like model: comparison between training with and without 
+    horizontal/vertical flips.}
+    \label{fig:vgg_aug}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\textwidth]{graphic/resnet_aug.png}
+    \caption[Effect of data augmentation on the ResNet model.]
+    {Effect of data augmentation on the ResNet model: comparison between training with and without 
+    horizontal/vertical flips.}
+    \label{fig:resnet_aug}
+\end{figure}
+
+Since augmentation did not yield any measurable training improvement for either model, it will be omitted 
+in all subsequent experiments.
+
+\subsection{FeaSel-Net Integration and Evaluation}
+\label{sec:feaselnet_integration}
+
+After establishing well-performing VGG-like and ResNet base architectures, the next phase integrated 
+the FeaSel-Net mechanism for feature selection. This section evaluates whether FeaSel-Net can be 
+effectively embedded into an end-to-end training pipeline and whether the selected features support 
+robust performance.
+
+\subsubsection{FeaSel-Net Integration}
+\label{subsec:feaselnet_integration}
+
+In this stage, the FeaSel-Net framework was integrated into both the VGG-like and ResNet model architectures 
+to assess the end-to-end trainability of the combined system and determine whether it could reliably identify 
+a subset of informative hyperspectral features without degrading performance.
+
+Training conditions were kept consistent with the \textsc{Bayes}ian selected hyperparameters, with the addition of the FeaSel-Net 
+selection mechanism and a LinearPass layer. The selection process was performed with the following parameters: 
+a validation accuracy threshold of 0.7, a training accuracy threshold of 0.8, and a final target of 
+$n_\text{features} = 3$ out of 100 spectral features. Exponential pruning with a rate of 0.3 was used to 
+gradually reduce the active feature set during training and accelerate convergence.
+
+Separate experiments were performed for both architectures to examine whether FeaSel-Net behaves consistently 
+across different CNN designs and whether the resulting selected features exhibit any patterns.
+
+Figures~\ref{fig:feaselnet_vgg} and~\ref{fig:feaselnet_resnet} show representative training curves 
+for both model types during FeaSel-Net integration. These plots illustrate the evolution of training 
+and validation accuracy over epochs, including the pruning progression and eventual feature selection outcome.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\textwidth]{graphic/vgg_feasel.png}
+    \caption[Training and validation accuracy curves for the VGG-like architecture during FeaSel-Net integration.]
+    {Training and validation accuracy curves for the VGG-like architecture during FeaSel-Net integration. 
+    A total of 10 pruning steps were required to reduce the number of features to the target value of 3. 
+    These pruning steps are marked with red circles. A noticeable drop in validation and training accuracy can be 
+    observed during these stages, indicating the impact of feature reduction.}
+    \label{fig:feaselnet_vgg}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\textwidth]{graphic/resnet_feasel.png}
+    \caption[Training and validation accuracy curves for the ResNet architecture during FeaSel-Net integration.]
+    {Training and validation accuracy curves for the ResNet architecture during FeaSel-Net integration. 
+    Similar to the VGG-based setup, 10 pruning steps highlighted with red circles were applied to reduce the feature count 
+    from 100 to the target of 3 spectral features. Each pruning event introduces a drop in performance, with particularly 
+    visible fluctuations in validation accuracy, reflecting the model's adaptation to increasingly constrained input.}
+    \label{fig:feaselnet_resnet}
+\end{figure}
+
+After performing a total of 30 runs for the VGG-like model and 27 runs for the ResNet model, the selected features 
+appeared to be distributed in a largely random manner across the spectral range. While no consistent subset of dominant 
+features emerged across runs, a noticeable bias toward the final spectral band at $1000\,\unit{\nano\meter}$ was 
+observed in both models. This indicates that although FeaSel-Net does not converge to a stable, universally relevant 
+subset of features, certain wavelengths particularly at the NIR region may still hold general significance. 
+The overall randomness in feature selection may be attributed to the diversity of organ classes present in the dataset, 
+each with unique spectral characteristics. Consequently, the importance of specific features may vary depending on the 
+class composition of a particular training run. Additionally, the variability in selection may reflect sensitivity to 
+initialization or the optimization dynamics of the pruning process. Figures~\ref{fig:feaselnet_vgg_dist} 
+and~\ref{fig:feaselnet_resnet_dist} illustrate the distribution of selected features across all runs for each 
+architecture.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{graphic/vgg_distribution.png}
+    \caption{Distribution of selected spectral bands across all 100 successful FeaSel-Net runs with the VGG-like model.}
+    \label{fig:feaselnet_vgg_dist}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{graphic/resnet_distribution.png}
+    \caption{Distribution of selected spectral bands across all successful FeaSel-Net runs with the ResNet-like model.}
+    \label{fig:feaselnet_resnet_dist}
+\end{figure}
+
+To reduce inter-class variability and simplify the feature selection task, only samples from a subset of organs were included 
+in the next phase of the experiments. Specifically, \textbf{liver}, \textbf{kidney}, and \textbf{heart} were chosen to constrain 
+the dataset to a more homogeneous group, thereby limiting variation in spectral signatures.
+
+This decision was motivated by the observation that FeaSel-Net's final feature selections on the full organ dataset did not 
+converge toward a consistent or interpretable pattern across runs. The large diversity of tissue types likely introduced 
+excessive spectral variability, complicating stable feature selection. By filtering the dataset to organ types with less 
+variation, the aim was to enable a more robust assessment of selection behavior.
+
+With the filtered dataset totaling 108 samples, a simplified VGG-like model (see Figure \ref{tab:simplified_vgg_hyperparams}) with reduced hyperparameter and dense 
+layers was trained using the same FeaSel-Net parameters. A total of 100 runs were performed. This final experiment 
+aimed to validate whether the feature selection behavior persists in a more homogeneous subset and whether specific spectral 
+regions become more dominant due to reduced tissue variability.
+
+\begin{table}[htbp]
+\centering
+\begin{tabular}{lc}
+\toprule
+\textbf{Hyperparameter} & \textbf{Simplified VGG-like Model} \\
+\midrule
+Base filters                  & 4   \\
+Dense units                  & 16  \\
+Dropout rate                 & 0.2 \\
+$L2$ regularization coefficient & 0.002 \\
+Number of convolutional blocks & 1   \\
+Dense layers                & 1 \\
+\bottomrule
+\end{tabular}
+\caption{Final hyperparameters used for the simplified VGG-like model on the filtered dataset.}
+\label{tab:simplified_vgg_hyperparams}
+\end{table}
+
+The analysis of feature selection patterns across these runs revealed the following trends:
+
+\paragraph{1. Dominant Peaks in Selection Frequency.} 
+The distribution of selected features (see Figure~\ref{fig:feaselnet_filtered_dist}) reveals distinct peaks, most notably 
+around $1000\,\mathrm{nm}$ and also at $500\,\mathrm{nm}$.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{graphic/vgg_liver_kidney_heart_distribution.png}
+    \caption{Feature selection distribution across 100 FeaSel-Net runs on the filtered organ dataset (liver, kidney, 
+    heart).}
+    \label{fig:feaselnet_filtered_dist}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{graphic/fingerprint_sd.png}
+    \caption{Mean reflectance ($L_1$-normalized at the pixel level) showing the spectral fingerprint 
+    of liver, kidney, and heart tissue samples, with $\pm 1$ standard deviation (Std Dev) as shadow.}
+    \label{fig:organ_fingerprint}
+\end{figure}
+
+\paragraph{2. Distribution of Selected Features Across Wavelength Ranges}
+To better understand the frequency of selected features across spectral intervals, the spectral bands were grouped, 
+and the relative fraction of selections per range was computed. Table~\ref{tab:range_selection_distribution} summarizes 
+the results.
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{lc}
+        \toprule
+        Spectral Range in nm & Relative Fraction \\
+        \midrule
+        $500 - 600$  & 0.190 \\
+        $600 - 700$  & 0.067 \\
+        $700 - 800$  & 0.253 \\
+        $800 - 900$  & 0.143 \\
+        $900 - 1000$ & 0.400 \\
+        \bottomrule
+    \end{tabular}
+    \caption{Relative concentration of selected features across spectral ranges.}
+    \label{tab:range_selection_distribution}
+\end{table}
+
+These values show a clear bias toward higher wavelength regions (especially $900 - 1000\,\mathrm{nm}$), confirming the tendency of 
+FeaSel-Net to favor spectral bands in the near-infrared (NIR) domain. This suggests that these regions may encode more 
+discriminative spectral information for differentiating liver, kidney, and heart tissues.
+
+\paragraph{3. Fuzzy Triplet Heatmap Indicates High-Low Band Combinations.}
+To further analyze inter-feature relationships, a fuzzy co-occurrence heatmap was generated from the output triplet 
+selections of FeaSel-Net across all runs. Features were grouped into $10\,\mathrm{nm}$ bins, and triplets were analyzed based on their 
+binned positions. The heatmap (see Figure~\ref{fig:fuzzy_triplet_heatmap}) highlights a bias, where most selected
+triplets consist of two features from the high wavelength ranges ($900 - 1000\,\mathrm{nm}$) and one from the lower range 
+($500 - 600\,\mathrm{nm}$).
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{graphic/fuzzy_triplet_heatmap.png}
+    \caption[Fuzzy heatmap of feature triplet co-occurrences.]
+    {Fuzzy heatmap showing binned co-occurrence patterns of selected feature triplets across 100 FeaSel-Net runs. 
+    Most combinations consist of two high-wavelength and one low-wavelength band.}
+    \label{fig:fuzzy_triplet_heatmap}
+\end{figure}
+
+To better visualize the 3D co-occurrence distribution, three orthogonal 2D projections are shown in 
+Figure~\ref{fig:triplet_2d_projection}.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{graphic/fuzzy_triplet_heatmap_projection.png}
+    \caption[2D projections of the 3D fuzzy co-occurrence heatmap.]
+    {2D projections of the 3D fuzzy co-occurrence heatmap. 
+    Each plot shows binned feature pair interactions across triplets selected by FeaSel-Net. 
+    The projections reveal that most combinations include a pair of high-wavelength bands and one 
+    from the lower range.}
+    \label{fig:triplet_2d_projection}
+\end{figure}
+
+\subsubsection{Full Training on Selected Features}  
+\label{subsec:full_training_selected_features}
+
+After feature selection, the retained spectral bands were extracted and used as input for a second round of 
+training, this time without the FeaSel-Net module. This experiment aimed to evaluate whether the reduced feature 
+set was sufficient to preserve or enhance classification performance, thereby assessing the informativeness and 
+redundancy of the original hyperspectral input.
+
+To this end, the most frequently selected spectral bands were determined from the $100$ FeaSel-Net runs on the 
+filtered dataset (liver, kidney, and heart tissues). Specifically, in regards to Figure~\ref{fig:feaselnet_filtered_dist} 
+and Figure~\ref{fig:fuzzy_triplet_heatmap}, the three most commonly chosen wavelengths across all runs were selected as the final 
+feature subset, namely $1000\,\mathrm{nm}$, $990\,\mathrm{nm}$, and $500\,\mathrm{nm}$.
+
+A new VGG-like model was then trained on the filtered dataset using only these three features as input. 
+The architecture and training parameters were kept identical to the original configuration, except that the 
+FeaSel-Net module was removed. This setup ensured that any change in performance could be attributed solely to the 
+dimensionality reduction.
+
+Figure~\ref{fig:training_selected_features} illustrates the training and validation curves for this retrained 
+model. The results show that despite the drastic reduction in input dimensionality from $100$ bands to just 
+$3$, the model achieved stable convergence with validation accuracy consistently exceeding 90\%. No significant 
+performance degradation was observed, suggesting that the selected features captured the majority of relevant 
+discriminative information.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\textwidth]{graphic/vgg_three_labels_three_features.png}
+    \caption[Training and validation accuracy curves for the VGG-like model retrained on selected features.]
+    {Training and validation accuracy curves for the VGG-like model retrained using the three most 
+    frequently selected spectral features from 100 FeaSel-Net runs on the filtered dataset. 
+    The curves shown correspond to three randomly selected runs. Despite the significant 
+    dimensionality reduction, the model achieves competitive performance.}
+    \label{fig:training_selected_features}
+\end{figure}
+
+Compared to models trained on the full spectral input without feature pruning (see Figure~\ref{fig:training_unselected_features}), 
+those retrained on FeaSel-Net selected features achieved superior and more stable performance. This underscores the 
+effectiveness of informed feature selection in hyperspectral classification, particularly when reducing input dimensionality 
+is essential for model efficiency.
+
+However, these improvements should be interpreted with a degree of caution. As illustrated in Figure~\ref{fig:feaselnet_filtered_dist} and \ref{fig:organ_fingerprint}, 
+the selection frequency of certain spectral bands exhibits higher variance, particularly at the 
+spectral boundaries, most notably around $1000\,\mathrm{nm}$. These outer wavelength regions are more prone to sensor-related 
+uncertainties and may behave inconsistently across different training runs. Therefore, while the overall results suggest 
+a clear benefit from feature pruning, features selected near the edges of the spectral range should be interpreted carefully, 
+especially when considering their use in practical applications.
+
+In this context, although the final triplet of $500$, $990$, and $1000\,\mathrm{nm}$ was chosen for full training due to 
+its high average selection rate, it would also be justifiable to consider an alternative combination such as 
+$500$, $1000$, and a feature from the $700-800\,\mathrm{nm}$ range. As shown in Table~\ref{tab:range_selection_distribution} 
+and Figure~\ref{fig:feaselnet_filtered_dist}, this mid-range region exhibits the second-highest concentration of selected 
+features after the $900-1000\,\mathrm{nm}$ region. Such combinations could offer a balanced spectral representation while 
+remaining consistent with the observed feature importance trends.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\textwidth]{graphic/vgg_three_labels_full_features.png}
+    \caption[Training and validation accuracy curves for the VGG-like model trained on the full spectral input.]
+    {Training and validation accuracy curves for the VGG-like model trained on the full spectral input without feature pruning. 
+Compared to Figure~\ref{fig:training_selected_features}, which uses features selected by FeaSel-Net, these runs show noticeably lower 
+performance and pronounced fluctuations in validation accuracy. This instability may be attributed to the small dataset size combined 
+with the high input dimensionality, which can trigger effects related to the curse of dimensionality, such as overfitting and 
+training variance. These results highlight the advantages and success of feature selection.}
+    \label{fig:training_unselected_features}
+\end{figure}
+
+\subsubsection{Cross-Dataset FeaSel-Net Usability Assessment}
+\label{subsec:feaselnet_cross_dataset}
+
+A secondary field-collected dataset with ambient temperature labels was used to assess whether FeaSel-Net's learned 
+spectral relevance transfers beyond organ classification. Temperature values were grouped into three classes 
+($<10^\circ\mathrm{C}$, $10-20^\circ\mathrm{C}$, $>20^\circ\mathrm{C}$) to stabilize training. The dataset consists 
+of 13 spectral bands spanning visible, red-edge, near-infrared (NIR), and short-wave infrared (SWIR) ranges, as detailed 
+in Table~\ref{tab:temperature_dataset_bands}. In each of five independent runs, FeaSel-Net was configured to select 
+three spectral features.
+
+\begin{table}[htbp]
+    \centering
+    \begin{tabular}{lll}
+        \toprule
+        \textbf{Band} & \textbf{Description} & \textbf{Wavelength in nm} \\
+        \midrule
+        B01 & Coastal aerosol              & 442.7 \\
+        B02 & Blue                         & 492.4 \\
+        B03 & Green                        & 559.8 \\
+        B04 & Red                          & 664.6 \\
+        B05 & Vegetation red edge          & 704.1 \\
+        B06 & Vegetation red edge          & 740.5 \\
+        B07 & Vegetation red edge          & 782.8 \\
+        B08 & Water vapour                 & 832.8 \\
+        B8A & Water vapour                 & 864.7 \\
+        B09 & Water vapour                 & 945.1 \\
+        B11 & Short-wave infrared (SWIR)   & 1613.7 \\
+        B12 & Short-wave infrared (SWIR)   & 2202.4 \\
+        CLD & Cloud probability            & -- \\
+        \bottomrule
+    \end{tabular}
+    \caption{Spectral bands and metadata in the secondary temperature-labeled multispectral dataset~\cite{field_data, sentinel_2}.}
+    \label{tab:temperature_dataset_bands}
+\end{table}
+
+Figure~\ref{fig:cross_temp_training} shows a representative training and validation accuracy curve for one such 
+run. The VGG-like model trained with FeaSel-Net achieved high validation accuracy, consistent with the 
+behavior observed across runs. While minor fluctuations in validation performance were observed, 
+potentially due to the dynamic pruning process during training, these may also be attributed to 
+suboptimal network architecture or non-ideal hyperparameter configurations for this specific task. 
+Nonetheless, the consistently achieved validation accuracy above $80\%$ suggests that the selected features 
+contain spectral information relevant for distinguishing between temperature intervals.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\textwidth]{graphic/vgg_field.png}
+    \caption{Representative training and validation accuracy curves of the VGG-like model trained with 
+    FeaSel-Net on the field dataset.}
+    \label{fig:cross_temp_training}
+\end{figure}
+
+Table~\ref{tab:temp_feature_selection} lists the three wavelengths selected in each of the five runs. Most selected 
+bands lie within the expected NIR region.
+
+\begin{table}[htbp]
+    \centering
+    \begin{tabular}{cccc}
+        \toprule
+        Run & Wavelength 1 in nm & Wavelength 2 in nm & Wavelength 3 in nm \\
+        \midrule
+        1   & 704.1   & 782.8   & 864.7   \\
+        2   & 832.8   & 864.7   & 1613.7  \\
+        3   & 782.8   & 864.7   & 945.1   \\
+        4   & 704.1   & 740.5   & 832.8   \\
+        5   & 782.8   & 864.7   & 945.1   \\
+        \bottomrule
+    \end{tabular}
+    \caption{Selected spectral features in each run on the temperature classification dataset.}
+    \label{tab:temp_feature_selection}
+\end{table}
+
+Overall, these results demonstrate that FeaSel-Net is capable of transferring its feature selection strategy 
+to a different domain, identifying spectral bands that are relevant for temperature classification. Notably, 
+many of the selected features correspond to wavelengths known to be sensitive to water vapor absorption, such 
+as $832.8\,\mathrm{nm}$ (Band~B08), $864.7\,\mathrm{nm}$ (Band~B8A) and $945.1\,\mathrm{nm}$ (Band~B09). 
+Since atmospheric water vapor concentration tends to correlate with ambient temperature, these bands may 
+act as indirect indicators rather than direct thermal measurements~\cite{water_vapor}.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

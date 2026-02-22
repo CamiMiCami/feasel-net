@@ -1,0 +1,327 @@
+\section{Feature Selection Network}
+\label{ch:FeaSel-Net}
+
+\textit{Feature Selection Network} (FeaSel-Net) is a wrapper-based recursive feature selection algorithm designed to be 
+integrated with a wide range of neural network architectures. 
+The method iteratively prunes irrelevant features via a specialized \textit{LinearPass layer}, thereby excluding their 
+contribution to the model during training. This chapter is based on the original work by \textsc{Fischer}~\textit{et al.}~\cite{feasel}, which presents the 
+full methodology and implementation of FeaSel-Net. Initially developed to address the curse of dimensionality and improve classification performance 
+on one-dimensional datasets, FeaSel-Net simplifies neural network models by iteratively selecting the most informative features. 
+
+Building on this foundation, the aim of the present work is to adapt the FeaSel-Net framework for 
+CNNs, enabling automated feature selection in high-dimensional 
+data settings. This extension requires adjustments to the original software architecture to accommodate 
+spatial feature representations, while maintaining compatibility with the CNN training process.
+
+\subsection{Overview of FeaSel-Net}
+\label{sec:FeaSel-Net-Overview}
+
+The core principle of FeaSel-Net is based on a specialized \textit{LinearPass} layer, which has the same dimensionality as the input features and learns a binary mask: 
+each element is either 0 (pruned) or 1 (retained). During evaluation, this layer functions as a gating mechanism, controlling which features are passed on 
+to the hidden layer.
+
+Figure~\ref{fig:linearpass_layer} illustrates this mechanism: the LinearPass layer precedes a conventional feed-forward ANN and enforces sparsity by 
+zeroing out selected inputs. In this example, a sinusoidal input signal is partially masked due to feature pruning, emphasizing the layer's ability to filter 
+non-informative dimensions early in the processing pipeline.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{graphic/linearpass.png}
+    \caption[Illustration of the LinearPass layer in FeaSel-Net.]
+    {Custom-built LinearPass layer ($l_\mathrm{in}$) precedes a conventional fully connected architecture with several hidden layers ($l_1-l_3$) and induces masking ability. 
+    Straight connections between the first two layers indicate the weights $w$ of this layer. The sinusoidal signal in this example is incomplete, since some of the features 
+    have already been pruned~\cite{feasel}.}
+    \label{fig:linearpass_layer}
+\end{figure}
+
+Additionally, FeaSel-Net includes a Feature Selection Callback, which follows the standard 
+callback mechanism in TensorFlow. In this context, a callback is a customizable function or object that is executed at specific stages of the training 
+process (e.g., after each epoch or batch) to perform additional tasks such as saving checkpoints, adjusting learning rates, or, in the case of FeaSel-Net, 
+selecting features based on learned importance. This callback is triggered once the model achieves stable classification performance, meaning that training accuracy 
+remains within a predefined "accuracy frame". Initially the training follows the lower loop, as illustrated in Figure \ref{fig:feasel_net_flow}, where the model undergoes 
+iterative training. Once accuracy stabilizes above the set threshold, the algorithm exits the lower loop and transitions to the upper evaluation 
+phase, where feature selection is performed.
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.6\textwidth]{graphic/feasel_net_flow.png}
+    \caption[The training process of FeaSel-Net.]
+    {Two phase training process of FeaSel-Net. In the lower loop, the model undergoes iterative training until stable accuracy is reached. 
+    Then, the upper evaluation loop is activated to prune features via the LinearPass layer and Feature Selection Callback~\cite{feasel}.}
+    \label{fig:feasel_net_flow}
+\end{figure}
+
+A method inspired by \textit{Leave-One-Out Cross-Validation} (LOOCV), an variation of the $k$-fold cross validation where $k$=1, is employed for 
+dataset masking to evaluate feature importance. This brute-force approach systematically evaluates the impact of removing each individual feature from 
+the dataset to determine its contribution to model performance. Specifically, the evaluation dataset is masked $P$ times, where $P$ represents the total 
+number of features. Each masking iteration removes one feature at a time, thereby creating $P$ modified versions of the original evaluation dataset.
+
+To evaluate the importance of each feature, the performance of the model is reassessed using the masked datasets. During this evaluation step, 
+the training process is temporarily halted to measure the impact of each masked feature. The same loss function used during training is applied for 
+this assessment.  However, unlike the training phase, where the loss is averaged over entire iterations or batches, here it is computed separately for 
+each masked feature and then averaged across the dataset.
+
+The feature pruning step is based on analyzing entropy values obtained during the evaluation phase. In this context, entropy serves as a measure of 
+the "information content", with higher entropy indicating features that contribute more to the model predictions. To prioritize the most informative 
+features, entropy values are calculated and compared with the corresponding unmasked predictions. Features are then ranked in order based on entropy, 
+and the least informative ones are assigned a weight of zero, effectively removing them from further training processing.
+
+\subsection{The original FeaSel-Net framework}
+\label{sec:FeaSel-Net-Original}
+
+Originally developed to identify the most relevant input features without altering the base model's structure, FeaSel-Net maintains classification 
+performance while reducing input dimensionality. This chapter gives an overview of the core FeaSel-Net package its main components, functionality, 
+and how they interact. Table~\ref{tab:feasel_files} summarizes the key Python files and their primary roles.
+
+\begin{table}[ht]
+    \centering
+    \small
+    \begin{tabular}{p{0.48\textwidth} p{0.45\textwidth}}
+        \toprule
+        \textbf{File Path} & \textbf{Description} \\
+        \midrule
+        \texttt{/feasel/nn/tfcustom/callbacks.py} & Implements the main feature selection callback \\[3pt]
+        \texttt{.../tfcustom/layers.py} & Defines the LinearPass layer \\[3pt]
+        \texttt{.../utils/callback/log.py} & Tracks training metrics such as loss and epochs \\[3pt]
+        \texttt{.../utils/callback/trigger.py} & Manages callback trigger logic and state control \\[3pt]
+        \texttt{.../parameter/callback.py} & Stores parameters for trigger control mechanisms \\
+        \bottomrule
+    \end{tabular}
+    \caption{Overview of core FeaSel-Net Python files}
+    \label{tab:feasel_files}
+\end{table}
+
+The \texttt{layers.py} file introduces a custom TensorFlow LinearPass layer class that can be easily appended before the input layer of any model. This layer
+processes inputs without applying any non-linear activation function or bias. Initially, each node is assigned a weight of one, which can be dynamically 
+adjusted to zero during training, serving as a gating mechanism for feature pruning. The layer interprets the last dimension of the input data as the 
+feature dimension, implying that a fundamental constraint of FeaSel-Net is that features must be explicitly structured as a dimension within the dataset.
+
+Tracking feature selection during training, \texttt{log.py} implements the \texttt{CallbackLog} class, which monitors loss values and pruning decisions. It also ensures that
+a user specified model layer is of type \texttt{LinearPass}. The class initializes key tracking variables, including feature masks, pruning history, and evaluation 
+loss. During training, the update method dynamically records the importance of each feature, storing pruningepochs and monitoring convergence. By 
+maintaining structured logs of feature selection metrics, \texttt{CallbackLog} provides insights into how features are pruned, helping in refining the model's 
+feature set.
+
+The \texttt{trigger.py} file introduces the \texttt{CallbackTrigger} class, which utilizes \texttt{CallbackLog} to monitor and control the feature selection process in FeaSel-Net. 
+This class determines whether feature pruning should be performed based on a selected criterion, such as training loss or accuracy. Upon initialization, 
+\texttt{CallbackTrigger} sets up tracking variables for key metrics, including loss gradients, thresholds, and epoch counters. Its \texttt{update()} method evaluates pruning 
+conditions at the end of each epoch using adaptive thresholds and consistency checks. Pruning is only triggered once the model demonstrates stable performance 
+typically indicated by accuracy remaining within a predefined range for a sustained number of epochs ensuring that feature selection occurs under reliable 
+training conditions.
+
+Managing the pruning process, the \texttt{callback.py} file defines the \texttt{CallbackParamsNN} class, which governs the key parameters for feature selection. This class includes 
+attributes such as \texttt{n\_features}, specifying the target number of features to retain, and \texttt{pruning\_type}, which defines whether pruning follows an exponential or 
+linear strategy. Additionally, it controls thresholding mechanisms through parameters like \texttt{thresh} (the performance threshold for accuracy metrics), 
+\texttt{decay} (applies gradual threshold reduction to adapt to training dynamics), \texttt{d\_min} (minimum epochs of consistent threshold compliance for stable pruning triggers), 
+and \texttt{d\_max} (maximum epochs allowed for threshold achievement, or unlimited if None). Together, these parameters regulate when and how aggressively pruning is triggered, 
+enabling the framework to balance stability and adaptability across diverse datasets and training behaviors.
+
+At the core of the FeaSel-Net feature selection process is the \texttt{callbacks.py} file, functioning as a dynamic pruning mechanism that integrates directly into the TensorFlow
+training loop. Its primary role is to iteratively identify and remove less relevant features while maintaining the overall performance of the model. The activity chart describing the 
+algorithm is shown in Figure \ref{fig:feasel_net_activity_chart}, breaking it down into its key components and processes.
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=\textwidth]{graphic/activity_chart.png}
+    \caption[Activity chart of the FeaSel-Net algorithm.]
+    {Activity chart of the FeaSel-Net algorithm, illustrating the key components and processes involved in feature selection.}
+    \label{fig:feasel_net_activity_chart}
+\end{figure}
+
+When the algorithm starts, it initializes with three key inputs: a dataset for evaluation, the \texttt{LinearPass} layer integrated in the model, and a parameter set required by the 
+\texttt{CallbackTrigger} class to govern pruning behavior. To estimate feature importance, FeaSel-Net employs a form of LOOCV over the feature dimension 
+by temporarily masking each feature and assessing the corresponding impact on model performance.
+
+This is implemented using binary masks derived from the identity matrix \( \mathbf{I}_P \in \mathbb{R}^{P \times P} \), where \( P \) is the number of input features. For each feature 
+\( i \), a mask \( \mathbf{M}^{(i)} \) is defined as:
+\begin{equation}
+\mathbf{M}^{(i)} = \mathbf{1}_P - \mathbf{e}_i,
+\end{equation}
+where \( \mathbf{1}_P \) is a vector of ones and \( \mathbf{e}_i \) is the $i$-th standard basis vector from the identity matrix. Applying this mask to the dataset \( \mathbf{X} \in \mathbb{R}^{n \times P} \) 
+yields the masked input:
+\begin{equation}
+\mathbf{X}^{(i)} = \mathbf{X} \odot \mathbf{M}^{(i)},
+\end{equation}
+with \( \odot \) denoting element-wise multiplication (\textsc{Hadamard} product).
+
+To assess the contribution of individual features, the model performs an evaluation on a feature-masked version of the dataset. For each masked version, 
+the cross-entropy loss values are computed across all evaluation samples. These values are stored in a loss matrix \( \mathcal{H} \in \mathbb{R}^{P \times n} \), 
+where \( P \) is the number of features and \( n \) is the number of samples.
+
+Optionally, the matrix \( \mathcal{H} \) can be normalized along the sample axis using either min-max normalization or $z$-score standardization. This helps mitigate scale variance and improves 
+interpretability of the feature impact.
+
+The Feature Omission Impact (FOI) score for each feature \( i \) is then computed by aggregating the loss values across all samples:
+\begin{equation}
+\text{FOI}_i = \text{Aggregate}\left( \mathcal{H}_i \right),
+\end{equation}
+where \( \mathcal{H}_i \in \mathbb{R}^{n} \) is the entropy vector associated with the omission of feature \( i \), and Aggregate is a statistical metric such as the mean or median:
+\begin{equation}
+\text{FOI}_i = \frac{1}{n} \sum_{j=1}^{n} \mathcal{H}_{ij} \quad \text{(if using the mean)}.
+\end{equation}
+
+Higher FOI values indicate that omitting the feature significantly increases the model's prediction error, suggesting its greater importance. This quantitative measure provides a robust, data-driven 
+way to guide the pruning process.
+
+This evaluation is coupled with two additional components: a logging module that tracks the FOI scores, pruning history, and validation loss; and a triggering module that monitors model 
+stability. At the end of each training epoch, the algorithm checks whether the model's performance (e.g., validation accuracy or loss) remains consistently within a predefined threshold for a 
+specified number of epochs. If this stability condition is met, the pruning process is triggered.
+
+During pruning, features with the lowest FOI values, those whose removal least affects model loss, are eliminated. The corresponding entries in the \texttt{LinearPass} layer are then updated, 
+effectively "disconnecting" these features from the model. This process maintains model accuracy by ensuring that only non-informative features are pruned once the model has stabilized, 
+avoiding premature removal of relevant information and ensuring the model remains effective throughout the iterative training and pruning cycles.
+
+\subsection{Integration of FeaSel-Net with high-dimensional datasets}
+\label{sec:FeaSel-Net-CNN}
+
+At the current state, FeaSel-Net is designed to work with 1-D datasets, which limits its applicability to high-dimensional datasets, such as images. To make the FeaSel-Net framework
+work with high-dimensional datasets, a few challenges need to be addressed:
+
+\begin{itemize}
+    \item \textbf{Understanding features} - Identify what kind of features exist in a high-dimensional dataset and how they should be processed.
+    \item \textbf{Ensuring LinearPass layer compatibility} - Make sure that the LinearPass layer can handle high-dimensional dataset correctly or adjust it if needed.
+    \item \textbf{Adapting the masking method} - Check if the masking approach works well with TensorFlow's dataset format and integrates smoothly into the data pipeline. 
+    \item \textbf{Improving the algorithm} - Look for ways to make the algorithm more efficient and better suited for high-dimensional dataset.
+\end{itemize}
+
+To address these challenges, the following section explains how CNNs are integrated into FeaSel-Net to better handle high-dimensional data. This integration leverages the strengths of 
+convolutional architectures to extract rich spatial-spectral features, providing a solution for the issues discussed above.
+
+Before addressing the feature selection process, it is important to establish a clear understanding of what constitutes a feature and how features are represented within the high-dimensional 
+dataset. In this study, a HSI dataset serves as an example, where the features are inherently embedded within the spectral dimension. Specifically, each data sample consists of 
+multiple wavelength channels, capturing detailed spectral information across a defined range (see Chapter \ref{sec:Hyperspectral_Imaging}). These wavelengths serve as the primary features, as they provide critical insights 
+into the spectral properties of the observed samples. The suitability then must be ensured, so that the LinearPass layer is also suitable for high-dimensional datasets, as it has only been tested on one-dimensional 
+datasets. While the LinearPass layer was originally designed to operate on flat feature vectors, its architecture also allows seamless integration with high-dimensional inputs. This is because the 
+layer operates specifically on the last dimension of the input tensor, which is treated as the feature axis. As a result, the layer can handle inputs of arbitrary shape, provided that the final axis corresponds 
+to the feature space, in this case, the spectral wavelengths. During the build step, the layer initializes a weight vector (\texttt{self.kernel}) with a shape corresponding to the last dimension of the input, 
+allowing it to apply element-wise multiplications to each feature independently.
+
+In the one-dimensional case, the data pipeline is simpler because the entire dataset can be fed into the network at once due to its smaller size. But when handling high-dimensional datasets, 
+such as hyperspectral images, it requires a more efficient data pipeline than traditional methods used for one-dimensional data. The \texttt{tf.data} API is particularly beneficial for high-dimensional 
+data due to its ability to stream data dynamically, avoiding the need to load entire datasets into memory. Using \texttt{tf.data.Dataset.fromgenerator()} (see Listing \ref{lst:dataset generator}), only necessary portions are loaded 
+during training, which is crucial for large hyperspectral images represented as 3D tensors (height, width, spectral channels). In contrast, one-dimensional data typically has a smaller memory 
+footprint and can be loaded in full.
+
+\begin{listing}[ht]
+\begin{lstlisting}[caption={Efficient data pipeline for high-dimensional hyperspectral image data using \texttt{tf.data.Dataset.from\_generator()}, including on-the-fly data loading, augmentation, shuffling, batching, and prefetching.}, label={lst:dataset generator}, captionpos=b]
+    def eval_data_generator(file_paths, normalize, mask):
+        """
+        Generator function for loading hyperspectral imaging (HSI) data for evaluation.
+
+        This function reads each .dat file from the provided file paths, applies optional normalization 
+        and feature masking, and yields the processed data one at a time.
+
+        Parameters
+        ----------
+        file_paths : list of str
+            List of file paths to the HSI .dat files.
+        normalize : int or None
+            If specified, applies L-norm normalization (e.g., 1 for L1 norm, 2 for L2 norm).
+        mask : ndarray or None
+            Boolean mask specifying which spectral channels to keep. If None, all channels are retained.
+
+        Yields
+        ------
+        cube : ndarray
+            A 3D numpy array representing a single HSI data cube (height, width, spectral channels).
+        """
+        for file in file_paths:
+            cube = read_hsi(file, normalize=normalize, mask=mask)
+            yield cube
+    
+        train_ds = tf.data.Dataset.from_generator(
+            lambda: hsi_data_generator(data_paths_train, labels_train, normalize),
+            output_signature=output_signature
+        )
+        if augment == True:
+            train_ds = train_ds.map(lambda image, label: augmentation(image, label, apply_flip=True), num_parallel_calls=tf.data.AUTOTUNE)
+
+        train_ds = train_ds.shuffle(buffer_size=shuffle_buffer_size)
+        train_ds = train_ds.batch(batch_size)
+        train_ds = train_ds.repeat(-1)
+        train_ds = train_ds.prefetch(tf.data.AUTOTUNE)
+\end{lstlisting}
+\end{listing}
+
+Additionally, parallel and asynchronous processing via the \texttt{map()} function (see Listing \ref{lst:dataset generator}) enables efficient augmentation and normalization without slowing down training. 
+This is especially important for high-dimensional inputs, where one-dimensional data often requires minimal preprocessing.
+
+Finally, shuffling, batching and prefetching optimizes performance by ensuring randomized access, efficient GPU utilization, and efficient data loading with 
+model execution. 
+
+Since the dataset is now stored as a TensorFlow tensor using the \texttt{tf.data} API, the masking method must be adapted from its original implementation, which was designed for NumPy arrays. 
+In the one-dimensional case, masking could be applied directly by zeroing out selected features using simple array indexing. However, with TensorFlow tensors, operations must be performed 
+within the computational graph to maintain efficiency and compatibility with the data pipeline. 
+
+To achieve this, the \texttt{data\_manipulation} (see Listing \ref{lst:data_manipulation}) function applies masking by first identifying the feature index to be zeroed out. TensorFlow tensors require explicit type convertion 
+(\texttt{tf.cast}) and squeezing (\texttt{tf.squeeze}) to ensure proper indexing. Instead of directly setting feature values to zero, a zero tensor with the same shape as the masked feature is created 
+using \texttt{tf.zero\_like()}. The original tensor is then reconstructed using \texttt{tf.concat()}, where the data before and after the masked feature is concatenated with the zero tensor along the last axis. 
+
+\begin{listing}[ht]
+\begin{lstlisting}[language=Python, caption={Feature masking function for high-dimensional TensorFlow tensors using \texttt{tf.concat()} and \texttt{tf.zeros\_like()} to zero out specific feature indices within a data pipeline.}, label={lst:data_manipulation}, captionpos=b]
+    def data_manipulation(self, data, feature_index):
+        """
+        Masks a specific feature by setting its values to zero in an n-dimensional TensorFlow dataset.
+
+        Parameters:
+        data (tf.Tensor): The input tensor containing the dataset.
+        feature_index (int, np.ndarray, list, or tf.Tensor): The index of the feature to be masked.
+
+        Returns:
+        tf.Tensor: The modified dataset with the selected feature zeroed out.
+        """
+        if isinstance(feature_index, (np.ndarray, list)):
+            feature_index = int(feature_index[0])
+        elif isinstance(feature_index, tf.Tensor):
+            feature_index = tf.squeeze(feature_index)
+            feature_index = tf.cast(feature_index, tf.int32)
+
+        # Create a tensor of zeros with the same shape as the specified feature
+        zero_feature = tf.zeros_like(data[..., 1:2])
+
+        # Concatenate the data before, the zero tensor, and the data after the specified feature
+        data = tf.concat([data[..., :feature_index], zero_feature, data[..., feature_index+1:]], axis=-1)
+
+        return data       
+\end{lstlisting}
+\end{listing}
+
+Additionally, in the modified \texttt{map\_evaluation\_data} function, feature masking is now 
+applied within the \texttt{ds.map()} function, ensuring that the masking operation is 
+performed as part of TensorFlow's graph execution rather than using eager 
+execution. Unlike NumPy based processing, which operates in a static manner by 
+modifying arrays directly, TensorFlow's \texttt{map()} function enables on-the-fly 
+transformations within the data pipeline, ensuring that feature masking is applied 
+dynamically without requiring additional memory storage. Since TensorFlow 
+constructs an optimized computation graph, using \texttt{map()} allows the masking 
+operation to be compiled into the graph, reducing redundant computations and 
+improving overall execution speed. This is particularly beneficial for large-scale and 
+high-dimensional datasets, as it minimizes memory overhead and allows for efficient 
+parallel execution across batches. By integrating feature pruning directly into the 
+dataset pipeline, this approach ensures seamless compatibility with GPU-accelerated 
+training while maintaining high efficiency in both preprocessing and model evaluation.
+
+\begin{listing}[ht]
+\begin{lstlisting}[language=Python, caption={Evaluation loop that iteratively masks individual features using \texttt{data\_manipulation} within a TensorFlow dataset and tracks progress with a progress bar.}, label={lst:eval_loop}, captionpos=b]
+    if self._params.n_samples != 0:
+      print(f'Evaluation of {len(idx)} features:')
+      pbar = Progbar(target=len(idx), width=30, unit_name='Evaluated samples')
+      for i, j in enumerate(idx):
+        pbar.update(i + 1)
+        ds = self.evaluation_data
+        # mask the feature for 2D array:
+        ds = ds.map(lambda data: self.data_manipulation(data, j))
+\end{lstlisting}
+\end{listing}
+
+Since the trigger is based on training accuracy, and the evaluation dataset consists of unseen data for the model, it is reasonable 
+to introduce an additional evaluation metric called the \textit{validation threshold}. Validation accuracy can fluctuate unpredictably, 
+particularly during the early stages of training or when overfitting occurs. By defining a minimum validation accuracy that must be consistently 
+reached before initiating feature selection, this threshold helps prevent premature pruning triggered by transient accuracy spikes. 
+It ensures that pruning is only activated once the model shows signs of stable learning behavior. 
+
+Furthermore, the introduction of a validation threshold contributes to a more differentiated assessment of the model's generalization capabilities, 
+thereby enhancing the robustness of the feature selection mechanism against fluctuations and noise in validation accuracy. Although the extent of 
+its effectiveness remains to be systematically evaluated, this approach presents a promising direction for increasing the reliability of pruning 
+decisions in prospective applications of the FeaSel-Net framework.
+

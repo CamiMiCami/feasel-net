@@ -1,0 +1,42 @@
+\begin{titlepage}
+
+\vspace*{-1.5cm}
+
+\begin{minipage}[t]{0.55 \textwidth} \vspace{0.5cm}
+\fontsize{13pt}{15pt}\fontfamily{phv}\selectfont 
+	UNIVERSITÄT STUTTGART \\
+	INSTITUT FÜR TECHNISCHE OPTIK \\
+	PROFESSOR DR. S. REICHELT
+\end{minipage}
+\hfill
+\begin{minipage}[t]{3.1cm} \vspace{-1.3ex}
+\raggedright
+\includegraphics[width=2.75cm]{ITO_Logo_simpel.pdf}
+\end{minipage}
+
+\vspace{2.5cm}  % Anpassen, falls der Titel sehr lang ist.
+
+\makeatletter
+\begin{center}
+\@bothTitle
+\vfill
+\@thesisTypeTitle \\
+\fontsize{13pt}{24pt}
+\selectfont
+\@courseString \@course \\
+\@universityString \@university \\
+\vfill
+\fontsize{12}{26}
+\selectfont
+\textbf{\textls[50]{\@author}} \\
+\textbf{\textls[50]{\@matrNrString \@matrNr}} \\
+\textbf{\textls[50]{\@date}} \\
+\vfill
+\textbf{\@exalias:} \\
+\@examiner \\
+\textbf{\@svalias:} \\
+\@supervisor
+\end{center}
+\makeatother
+
+\end{titlepage}

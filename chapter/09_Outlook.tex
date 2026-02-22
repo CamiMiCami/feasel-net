@@ -1,0 +1,37 @@
+\section{Outlook}
+\label{ch:Outlook}
+
+While FeaSel-Net has demonstrated strong potential in identifying informative spectral bands for 
+classification and cross-domain tasks, several avenues remain open for future exploration and improvement.
+
+First, although FeaSel-Net typically selects features in a stable and biologically plausible manner, 
+its training process can exhibit instability due to the intertwined dynamics of feature pruning and 
+network optimization. In such cases, collecting results from multiple independent runs and aggregating 
+the most frequently selected features can improve robustness. This approach could yield a more consistent 
+feature set, potentially improving downstream model reliability.
+
+Second, the current implementation of FeaSel-Net relies on a greedy selection strategy, which may not 
+always yield globally optimal feature subsets. Alternative optimization techniques such as genetic 
+algorithms or reinforcement learning-based strategies could be investigated to explore a broader search 
+space and overcome the limitations of greedy heuristics.
+
+Third, FeaSel-Net is inherently tied to the input dimensions of the dataset, making it incompatible with 
+features that lie outside the observed spectral range. Future work could explore ways to integrate or infer 
+unseen but relevant features, potentially through hybrid approaches that combine learned selection with 
+externally derived feature candidates.
+
+Moreover, while the current evaluation focused solely on spectral features from HSI data, 
+the applicability of FeaSel-Net to other types of structured biomedical features, such as morphological, 
+clinical, or temporal signals remains unexplored. Extending the framework to operate across multimodal 
+datasets could broaden its relevance to real-world medical diagnostics.
+
+Another promising direction involves post-pruning retraining. Since FeaSel-Net jointly optimizes pruning 
+and classification in a single training cycle, the resulting model may not be fully tuned for the pruned 
+feature space. Performing a second stage of training with the reduced dataset and new hyperparameter 
+optimization could yield further improvements in accuracy and efficiency.
+
+Finally, large-scale evaluations on more diverse datasets both in terms of tissue types and acquisition 
+conditions would help confirm the generalizability of FeaSel-Net. Deploying the method in clinical settings 
+or integrating it into real-time acquisition systems would be key milestones toward translating this 
+research into practice.
+

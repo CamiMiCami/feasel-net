@@ -1,0 +1,103 @@
+\section{Discussion}
+\label{sec:discussion}
+
+This chapter reflects on the experimental results presented in Chapter~\ref{ch:Results}, contextualizing them 
+with respect to the research questions and the broader domain of hyperspectral tissue analysis and feature 
+selection in medical imaging. It focuses on three key aspects: the effectiveness of spectral feature 
+selection, its impact on model efficiency, and the potential for generalization across datasets.
+
+\subsection{Effectiveness of FeaSel-Net for Hyperspectral Tissue Classification}
+
+The FeaSel-Net framework demonstrated strong potential for identifying compact and informative spectral subsets. 
+However, initial experiments on the full organ dataset with $12$ tissue classes did not yield a consistent feature 
+selection pattern, likely due to the high degree of inter-class variability and tissue heterogeneity. To address this, 
+a filtered dataset containing only liver, kidney, and heart tissues was used to reduce complexity and improve the 
+stability of feature selection outcomes.
+
+On this simplified dataset, spectral selection patterns became more interpretable. Across 100 independent 
+FeaSel-Net runs, three wavelengths: $1000\,\mathrm{nm}$, $990\,\mathrm{nm}$, and $500\,\mathrm{nm}$, were selected with the highest frequency. 
+Training a lightweight VGG-like model using only these three features resulted in validation accuracy exceeding 90\% 
+(see Section~\ref{subsec:full_training_selected_features}), which is comparable to models trained on the full 100-feature input. 
+This supports the hypothesis that a small number of carefully selected spectral bands can retain the essential 
+information required for accurate classification, significantly reducing input dimensionality and computational cost.
+
+However, these results must be interpreted with appropriate caution. As discussed in the results chapter, 
+Figure~\ref{fig:organ_fingerprint} highlights a noticeable increase in selection frequency and variance at 
+the spectral boundaries, particularly around $1000\,\mathrm{nm}$. These edge regions are more susceptible to 
+sensor-related noise and instability, which can affect the robustness of feature selection across runs. Therefore, 
+while the final triplet of $500$, $990$, and $1000\,\mathrm{nm}$ yielded strong performance, it may not necessarily 
+represent the most stable or generalizable configuration for all downstream applications.
+
+An alternative configuration could involve retaining the $500$\,nm and $1000\,\mathrm{nm}$ bands, but substituting the 
+third feature with a wavelength from the $700-800\,\mathrm{nm}$ range. As shown in 
+Table~\ref{tab:range_selection_distribution} and Figure~\ref{fig:feaselnet_filtered_dist}, this region exhibited 
+the second-highest feature concentration after the $900-1000\,\mathrm{nm}$ range. Such combinations might offer a more 
+balanced trade-off between performance and stability, while still aligning with tissue-specific absorption and 
+scattering properties.
+
+In summary, FeaSel-Net effectively identified biologically relevant spectral regions, particularly in the red and 
+NIR ranges. Yet, careful consideration of edge-band stability is warranted when selecting features for 
+practical use in clinical or embedded settings.
+
+\subsection{Efficiency Gains through Dimensionality Reduction}
+
+A significant practical advantage observed was the improved training efficiency achieved through dimensionality 
+reduction. Models trained on just the three selected features not only converged faster but also maintained 
+stable validation performance throughout training. On the filtered organ dataset with three tissue classes, 
+the average training runtime across five runs dropped from \textbf{30:05 minutes} when using all 100 spectral 
+features to \textbf{17:11 minutes} when using only the selected three features. 
+
+This substantial reduction in computational cost can be attributed to the elimination of redundant or noisy 
+bands, which likely mitigated overfitting and simplified the optimization landscape. These results reinforce 
+the utility of FeaSel-Net in resource-constrained environments, where computational efficiency and sensor 
+compactness are critical considerations.
+
+\subsection{Cross-Dataset Generalization to Temperature Classification}
+
+The transfer of FeaSel-Net to a different application, ambient temperature classification from multispectral 
+field data, demonstrates the method's adaptability beyond its original focus on tissue analysis. While the 
+target variable changed significantly, the data modality remained multispectral.
+
+Across multiple runs, the selected features showed high consistency, particularly in the NIR region. Bands 
+such as $832.8\,\mathrm{nm}$ (B08), $864.7\,\mathrm{nm}$ (B8A), and $945.1\,\mathrm{nm}$ (B09) were 
+frequently chosen. According to Sentinel-2 specifications, these bands are primarily sensitive to atmospheric 
+water vapor rather than direct thermal radiation. This is a notable outcome: since the dataset lacks spectral 
+coverage in the thermal infrared (TIR) range, which would be required for direct temperature measurement, 
+FeaSel-Net appears to identify \textbf{indirect spectral indicators}, such as water vapor absorption features, 
+which are known to correlate with ambient temperature due to the physical relationship between temperature 
+and atmospheric moisture content~\cite{water_vapor}.
+
+This adaptive behavior underscores the strength of FeaSel-Net in uncovering relevant but 
+non-obvious spectral cues. Although direct thermal emissions cannot be captured, the model still selected 
+to physically plausible features. For context, \textsc{Wien}'s displacement law indicates that the peak emission 
+wavelength for objects at ambient temperatures (e.g., 27\textdegree C or 300\,K) is
+\begin{equation}
+\lambda_{\text{max}} = \frac{c}{T} = \frac{2.897 \times 10^{-3}\,\mathrm{m \cdot K}}{300\,\mathrm{K}} = 
+9.66\,\mu\mathrm{m},
+\end{equation}
+where $c = 2.897 \times 10^{-3}\,\mathrm{m \cdot K}$ is \textsc{Wien}'s constant. This wavelength lies well beyond the 
+upper limit of the sensor's range (2.2\,µm). Despite this, the results show that FeaSel-Net can leverage 
+available spectral content, particularly bands linked to water vapor absorption, as informative features for 
+temperature classification.
+
+This suggests a promising degree of generalization: FeaSel-Net is not limited to direct signal mappings but 
+can also exploit environmental correlations embedded in the spectral bands, expanding its applicability 
+to other indirect sensing tasks.
+
+\subsection{Summary}
+
+In summary, FeaSel-Net was successfully extended from its original 1D formulation to handle multidimensional 
+hyperspectral image data, enabling spatial-spectral feature selection in complex classification tasks. 
+The method effectively reduced hyperspectral dimensionality without compromising classification accuracy. 
+The selected features were consistent with known biological and optical properties of tissue.
+
+Moreover, this dimensionality reduction directly addresses challenges inherent to HSI, 
+such as large storage demands, increased computational complexity, and spectral redundancy. 
+By identifying compact and informative subsets of wavelengths, FeaSel-Net may contributes to lowering 
+system latency, by improving both data acquisition efficiency and downstream classification performance.
+
+Finally, the successful application of FeaSel-Net to a different dataset and task domain offers 
+promising preliminary evidence of its broader applicability. These findings underscore the value of 
+integrating learned feature selection into hyperspectral analysis pipelines and lay the foundation for 
+future investigations into generalization, robustness, and real-time deployment.
+

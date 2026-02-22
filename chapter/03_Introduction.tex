@@ -1,0 +1,30 @@
+\section{Introduction}
+\label{ch:Introduction}
+
+This work aims to improve the \textit{FeaSel-Net} framework, originally described in the 2022 paper by Fischer et al. 
+"FeaSel-Net: A Recursive Feature Selection Callback in Neural Networks"~\cite{feasel}. The primary objective is to extend the 
+capability of the framework from handling one-dimensional datasets to more complex data structures while maintaining 
+its feature selection efficiency. To achieve this, a dataset captured using Hyperspectral Imaging is utilized for the 
+classification of pig organs~\cite{heiporspectral}. This dataset provides a rich number of spectral representations of biological tissues, 
+making it an ideal test case for evaluating the extended \textit{FeaSel-Net}’s performance in feature selection and classification 
+tasks. The modifications introduced in this work focus on adapting \textit{FeaSel-Net} to process multi-dimensional data efficiently, 
+optimizing its pruning mechanism, and ensuring seamless integration within more advanced deep learning architectures.
+
+Hyperspectral Imaging (HSI) enables the capture of detailed spectral information across multiple wavelengths, providing a richer data 
+representation compared to conventional imaging methods. Unlike standard RGB imaging, which relies on three color channels, HSI produces 
+a three-dimensional dataset known as a hypercube, consisting of two spatial dimensions and one spectral dimension. This unique structure 
+allows for precise differentiation between materials based on their spectral signatures, making HSI highly valuable in applications such 
+as medical imaging, agriculture, and remote sensing~\cite{hsi1}.
+
+However, the high-dimensional nature of hyperspectral data presents significant challenges in processing and analysis, 
+primarily due to its large size and the presence of redundant or less relevant spectral bands~\cite{hsi2}. These factors lead to increased 
+computational complexity, longer processing times, and reduced efficiency in machine learning models. To effectively leverage 
+hyperspectral data, it is essential to identify and retain only the most informative wavelengths while discarding unnecessary data. 
+Feature selection techniques play a crucial role in addressing this issue by improving computational efficiency, reducing storage requirements, 
+and enhancing classification performance~\cite{featureselectionHSI}. Despite their importance, selecting optimal wavelengths in HSI remains a challenging problem due to 
+the high dimensionality of the data and the lack of established guidelines in the literature.
+
+To tackle this challenge, this work extends \textit{FeaSel-Net} to perform feature selection on hyperspectral data, specifically for the classification of pig organs. 
+The approach involves developing a deep learning model that not only classifies organ types but also refines the selection of spectral features through 
+\textit{FeaSel-Net}’s pruning mechanism. By leveraging training accuracy, the framework ensures that only the most relevant wavelengths are retained, 
+optimizing the classification process while reducing the computational burden.

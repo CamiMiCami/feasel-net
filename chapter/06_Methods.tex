@@ -1,0 +1,281 @@
+\section{Methods}
+\label{ch:Methods}
+
+This chapter outlines the methodological approach taken to implement and evaluate the feature selection 
+mechanism using FeaSel-Net within a deep learning pipeline for hyperspectral data classification. The 
+methodology is structured into four core components: the hardware and software setup, the data pipeline, 
+the model architecture, and the training protocol.
+
+\subsection{Training Setup}
+\label{subsec:experimental_setup}
+
+\subsubsection*{Hardware Environment}
+\label{subsubsec:hardware_environment}
+
+All experiments were performed using two distinct hardware environments, depending on the stage of the workflow:
+
+\begin{itemize}
+    \item \textbf{Cluster system at the Institute of Applied Optics (ITO), University of Stuttgart:} 
+    Used exclusively for hyperparameter tuning due to its high-throughput capabilities. The cluster was equipped with an NVIDIA Tesla P100 PCIe 
+    GPU (16\,GB, Driver Version: 550.90.12, CUDA 12.4), 10 CPU cores, and 80\,GB of system RAM. It operated on a Linux-based 
+    high-performance computing (HPC) environment, enabling parallelized execution of computationally intensive optimization runs.
+
+    \item \textbf{Local workstation:} 
+    Used for all other experiments, including training, evaluation, and feature selection. The system featured an NVIDIA RTX 5090 GPU (32\,GB, 
+    Driver Version: 575.51.03, CUDA 12.9), an AMD Ryzen™ 7 9800X3D processor with 16 threads, and 64\,GB of RAM. The workstation ran Ubuntu 24.04.2 LTS, 
+    providing a stable and up-to-date environment for development and execution of deep learning workflows.
+\end{itemize}
+
+\subsubsection*{Software Framework}
+\label{subsubsec:software_framework}
+
+The FeaSel-Net framework was implemented in Python using TensorFlow and the Keras API. The software 
+environment differed slightly between the cluster and the local workstation:
+
+\begin{itemize}
+    \item \textbf{Cluster:} Python 3.9.18 with TensorFlow 2.12.0 and the Keras API was used. \textsc{Bayes}ian 
+    hyperparameter optimization and training metrics logging were performed using Weights \& Biases (W\&B). 
+    Dependencies were managed via Conda 27.4.1 to ensure reproducibility and compatibility.
+    
+    \item \textbf{Local workstation:} Python 3.10.12 and TensorFlow 2.20.0 were used, with NumPy 2.1.3 and 
+    pandas 2.2.3 supporting data preprocessing and pipeline operations. Dependency management was handled 
+    via pip 25.1 and Conda 25.3.1. W\&B was also used for tracking training performance.
+\end{itemize}
+
+\subsection{Data Pipeline}
+\label{subsec:data_pipeline}
+
+\subsubsection*{Primary Dataset}
+\label{subsubsec:primary_dataset}
+
+The primary dataset used in this study was derived from the publicly available 
+\textit{HeiPorSPECTRAL} dataset~\cite{hsidatasetlink,heiporspectral}, which consists of 5756 annotated 
+hyperspectral image (HSI) cubes of pig organs. The dataset contains a wide variety of tissue types; 
+for this study, a subset of 12 organ classes was selected to provide a representative yet manageable classification task. 
+These include: \textit{liver, kidney, heart, bladder, stomach, spleen, lung, gallbladder, colon, pancreas, ureter,} 
+and \textit{esophagus}.
+
+Each image cube has dimensions \(H \times W \times C = 480 \times 640 \times 100\), 
+with \(C = 100\) spectral bands spanning the range from \(500\,\mathrm{nm}\) to \(1000\,\text{nm}\) 
+in uniform $5\,\mathrm{nm}$ increments. The spectral data were acquired using the medically certified 
+TIVITA\textsuperscript{\textregistered} Tissue system by Diaspective Vision GmbH, a hyperspectral 
+camera developed for intraoperative use. This system employs a pushbroom scanning mechanism 
+(Section~\ref{sec:HSI_Data_Acquisition_Methods}), in which a narrow slit sequentially captures 
+spectrally dispersed image lines. Each line is projected onto a CMOS sensor and converted into 
+spectral channels via pixel binning, yielding 100 non-overlapping bands in the visible and 
+near-infrared range, with an effective spectral resolution of approximately $5\,\mathrm{nm}$~\cite{heiporspectral}.
+
+The raw hyperspectral cubes are stored in binary \texttt{.dat} files, using an open format provided 
+by the manufacturer. Corresponding organ labels and region annotations are available in associated 
+\texttt{.json} metadata files. Although some spectral calibration details are not embedded directly 
+in the data files, they are included in the dataset documentation.
+
+To manage computational requirements and enable repeated training experiments, a curated subset of 
+250 samples was extracted from the full dataset. This subset preserved class diversity across the 12 
+selected organs, while reducing overall data volume to a level compatible with the available 
+hardware resources.
+
+\subsubsection*{Secondary Dataset}
+\label{subsubsec:secondary_dataset}
+The secondary dataset is the Multispectral Field Images~\cite{kaggle_multispectral} dataset, derived 
+from Sentinel-2 L2A satellite imagery and publicly available via Kaggle. It includes a total of 
+$1061$ samples stored as \texttt{.json} files, each containing $13$ multispectral bands and a cloud probability map. 
+The spatial resolution of each image is consistent across bands, with pixel values ranging from 0 to 
+10,000, except for the cloud probability map, which ranges from 0 to 1. The bands correspond to specific 
+wavelengths, covering visible, near-infrared (NIR), red-edge, and short-wave infrared (SWIR) regions. 
+Each image is accompanied by metadata, including geographic coordinates, temperature, dew point, 
+heat index, moon phase, and the capture date. This dataset is used 
+in this work to assess the generalizability of FeaSel-Net beyond the HeiPorSPECTRAL dataset, testing 
+whether the feature selection mechanism can be effectively applied to a different dataset.
+
+\subsubsection*{Data Processing}
+\label{subsubsec:data_processing}
+In this work, HeiPorSPECTRAL is the main dataset used for training, evaluation, and experimentation, 
+all preprocessing, augmentation, and splitting strategies described here apply exclusively to it. 
+The secondary field dataset is included to assess the generalizability of FeaSel-Net beyond 
+HeiPorSPECTRAL, testing whether the feature selection mechanism can be effectively applied to a different 
+label domain and dataset.
+
+Due to memory limitations on both the cluster and the local workstation, as well as restricted GPU usage 
+time on the cluster environment, only a curated subset of the HeiPorSPECTRAL dataset was used for training 
+and evaluation. Specifically, 250 hyperspectral cubes were selected from the P087 directory, which 
+contains organ samples from a single pig. This subset does not include all cubes from P087 but was chosen 
+to ensure computational feasibility. The decision to use data from only one pig was made to maintain a 
+consistent number of organ classes across all samples. In contrast, data from other pigs in the dataset 
+not only vary in class distribution, but also differ in the total number of organ classes, 
+making direct comparison and uniform training conditions more difficult.
+The dataset was then split into training (50\%), evaluation (20\%), and validation (20\%) subsets, with an 
+additional 10\% optionally reserved for testing. All splits were performed using a fixed seed of 
+42 to ensure consistent results across multiple training runs. Importantly, the class distribution in 
+each subset was matched to the distribution in the full dataset to preserve label balance and reduce sampling 
+bias.
+
+An optional data augmentation module was also integrated into the pipeline. This includes randomized 
+horizontal and vertical flipping using deterministic TensorFlow operations:
+\begin{verbatim}
+image = tf.image.stateless_random_flip_left_right(image=image, seed=[42, 0])
+image = tf.image.stateless_random_flip_up_down(image=image, seed=[42, 0])
+\end{verbatim}
+These augmentations are toggleable and reproducible due to the seed selection, and their influence on model performance is 
+analyzed in Section \ref{sec:augmentation_evaluation}. The design allows users to freely modify or extend the augmentation 
+pipeline to include additional techniques, such as rotation, cropping, or spectral transformations, 
+depending on experimental requirements. In the context of organ HSI, 
+spatial semantics are preserved under axis-aligned flips, making these augmentations both effective 
+and biologically plausible without introducing unrealistic distortions, since the images were taken in 
+a labotary environment with standardized illumination and setup~\cite{heiporspectral}. This justifies 
+the decision to limit augmentations to horizontal and vertical flips in the current setup.
+
+\subsection{Model Architecture}
+\label{subsec:model_architecture}
+
+\subsubsection*{Network Design}
+\label{subsubsec:network_design}
+
+The implemented architectures are based on VGG-like and ResNet convolutional neural networks, each 
+adapted to the characteristics of hyperspectral image data. To facilitate flexible experimentation and 
+systematic hyperparameter optimization, both models follow a parametric design, allowing configuration of 
+depth, filter sizes, regularization strength, and fully connected layer dimensions.
+
+All networks process input tensors of shape \(480 \times 640 \times 100\), where the final axis represents 
+the spectral bands. A custom LinearPass layer is applied at the input layer to enable feature 
+masking and support integration with the FeaSel-Net pruning mechanism.
+
+\vspace{0.5em}
+\paragraph{VGG-like Architecture.}
+The VGG-inspired model is constructed using a sequence of \(n_{\text{blocks}}\) convolutional stages, 
+each consisting of two \(3 \times 3\) convolutional layers with ReLU activations and $L2$ regularization. 
+Batch normalization is applied after each convolution to improve convergence and stabilize training. 
+A \(2 \times 2\) max pooling layer follows each block to reduce spatial dimensions, resulting in a hierarchical 
+compression of spatial information. The number of filters grows exponentially with each block, following 
+\(f_i = \text{base\_filters} \times 2^{(i-1)}\), enabling complexity scaling.
+
+After the final convolutional block, a global average pooling layer reduces the spatial dimension, feeding 
+into three dense layers with progressively smaller widths (\(\texttt{dense\_units} \rightarrow 
+\texttt{dense\_units}/2 \rightarrow \texttt{dense\_units}/4\)). Dropout is applied after each layer with decreasing 
+rates (\(\texttt{dropout\_rate} \rightarrow \texttt{dropout\_rate}/2 \rightarrow \texttt{dropout\_rate}/4\)) 
+to mitigate overfitting, especially in high-dimensional feature spaces typical for hyperspectral data. 
+The final output layer is a dense softmax layer for multiclass classification.
+
+An example configuration of this architecture is shown in Figure~\ref{fig:vgg_architecture}. The actual model 
+configuration used for evaluation is determined through hyperparameter optimization and is reported in 
+Chapter~\ref{ch:Results}.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{graphic/vgg_architecture.png}
+    \caption[Illustrative example of the VGG-like architecture structure.]
+    {Illustrative example of the VGG-like architecture structure. The final architecture used in 
+    evaluation may differ and is reported in Chapter~\ref{ch:Results}.}
+    \label{fig:vgg_architecture}
+\end{figure}
+
+\vspace{0.5em}
+\paragraph{ResNet Architecture.}
+The ResNet model uses residual connections to facilitate the training of deeper architectures 
+by preserving gradient flow (see Section~\ref{sec:Residual_Neural_Networks}). Each residual block contains two \(3 \times 3\) convolutional layers with 
+batch normalization and ReLU activation. A shortcut path is added directly to the output, and if 
+dimensionality changes, a \(1 \times 1\) convolutional projection is applied to the shortcut. Max 
+pooling with a \(2 \times 2\) kernel is used after every second block to downsample the spatial 
+resolution, in line with the VGG-like architecture.
+
+As with the VGG variant, the residual network ends with global average pooling, followed by the same stack 
+of three dense layers and softmax output. This architectural consistency ensures direct comparability 
+between both model types.
+
+Figure~\ref{fig:resnet_architecture} shows an illustrative example of this architecture. The exact 
+hyperparameter configuration used in the final experiments is determined through \textsc{Bayes}ian optimization 
+and reported in Chapter~\ref{ch:Results}.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{graphic/resnet_architecture.png}
+    \caption[Illustrative example of the ResNet architecture structure.]
+    {Illustrative example of the ResNet architecture structure. The final evaluated configuration 
+    may differ and is presented in the Results chapter.}
+    \label{fig:resnet_architecture}
+\end{figure}
+
+
+\subsubsection*{Implementation Details}
+\label{subsubsec:implementation_details}
+
+Both architectures are implemented using the TensorFlow framework and support modular adjustment of four 
+key components: the number of convolutional blocks (\(n_{\text{blocks}}\)), the initial number of filters 
+(\texttt{base\_filters}), the size of the dense layers (\texttt{dense\_units}), and the dropout intensity 
+(\texttt{dropout\_rate}). $L2$ regularization ($L2$) is applied consistently to all 
+convolutional and dense layers to reduce overfitting. Batch normalization is used throughout to stabilize 
+training dynamics.
+
+This parametric design allows for thorough exploration of the depth-performance tradeoff in hyperspectral 
+image classification tasks. Additionally, the shared head structure ensures consistency in how extracted 
+features are interpreted by the classifier, enabling fair evaluation of architectural differences and the 
+impact of feature selection.
+
+\subsection{Training Procedure and Experimental Workflow}
+\label{subsec:training_procedure}
+
+The training and experimentation process was designed to be both systematic and resource-aware, reflecting 
+the constraints of a limited-time-access GPU cluster (maximum 24 hours per session). The overall workflow 
+was divided into multiple phases, each building upon the insights of the previous one. The HeiPorSPECTRAL 
+dataset served as the main benchmark for all tuning and evaluation, while the secondary dataset was later 
+used to assess the usability of the feature selection mechanism.
+
+\begin{enumerate}
+    \item \textbf{Initial Hyperparameter Search:} A grid search was first employed to probe the 
+    hyperparameter space for both VGG-like and ResNet models. This test exploration was used to 
+    gain an initial understanding of effective configurations, while strategically reducing the search 
+    space to fit within the cluster's computational time limit.
+    
+    \item \textbf{Bayesian Hyperparameter Optimization:} After narrowing down the search space, \textsc{Bayes}ian 
+    optimization was applied to tune the models. This was done without data augmentation and without 
+    the FeaSel-Net integration to isolate the core training process and reduce variability during 
+    optimization.
+    
+    \item \textbf{Augmentation Evaluation:} Using the best performing hyperparameters from the previous 
+    phase, a follow-up study evaluated the impact of optional data augmentations (random horizontal and 
+    vertical flips). This step was designed to determine whether augmentations influence training 
+    stability or performance, while keeping all other parameters fixed.
+    
+    \item \textbf{FeaSel-Net Integration:} Once the base architectures were optimized, the modified 
+    FeaSel-Net was integrated into both models. This stage evaluated whether the feature selection 
+    mechanism integrates effectively into end-to-end deep learning trainings and whether it can reliably 
+    extract informative spectral bands.
+
+    \item \textbf{Full Training on Selected Features:} After feature pruning with FeaSel-Net, the retained 
+    spectral channels were used to perform a full training run without further feature selection. This step 
+    served to verify whether training on the reduced input space would preserve or improve performance, 
+    offering insight into the informativeness and sufficiency of the selected features.
+
+    \item \textbf{Cross-Dataset FeaSel-Net Usability Assessment:} Lastly, FeaSel-Net with the VGG-like model
+    was applied to the secondary field dataset, with ambient temperature as the prediction target. This 
+    step was not aimed at evaluating model performance, but rather at testing whether the feature 
+    selection mechanism of FeaSel-Net can be meaningfully transferred and applied to a different dataset 
+    with distinct characteristics. The task required the neural network to classify temperature ranges based 
+    on direct or indirect information contained in the spectral bands.
+\end{enumerate}
+
+This approach supports a step-by-step FeaSel-Net integration under computational constraints, 
+with a focus on both architectural compatibility and the interpretability of selected features across 
+different datasets.
+
+\subsection{Experiment Tracking}
+\label{subsec:experiment_tracking}
+
+To ensure reproducibility and facilitate efficient analysis, all experiments were tracked using 
+the W\&B platform. W\&B was integrated into the training pipeline to 
+automatically log model performance, training dynamics, and hyperparameter settings for each run. 
+This allowed for detailed comparisons and selection of optimal configurations, particularly during 
+hyperparameter optimization phases.
+
+
+
+
+
+
+
+
+
+
+
+
+

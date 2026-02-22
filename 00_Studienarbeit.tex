@@ -1,0 +1,370 @@
+% ---DOCUMENTCLASS: HIER BEGINNT DER EIGENTLICHE CODE---
+
+% Dokumentklasse mit Grundeinstellungen: 12-Punkt-Schrift, Literaturverzeichnis im Inhaltsverzeichnis (nicht nummeriert)
+\documentclass[12pt,bibliography=totoc]{scrartcl}
+
+
+% ---PACKAGE-IMPORTE---
+
+% Encoding.
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+% Sprache. Für Englisch: ngerman-Zeile auskommentieren, english-Zeile einkommentieren. Dadurch werden deutsche bzw. englische Texte und Formatierungen aktiviert.
+%\usepackage[ngerman]{babel}
+\usepackage[english]{babel}
+
+% Literaturverwaltungsengine. Beachte: Bib-File muss im biber-Standard erstellt und mit biber kompiliert werden. (Einstellung: backend=biber)
+% Als Fallback wird auch bibtex8 (backend=bibtex8) unterstützt, dann funktionieren alte Verzeichnisse und Umgebungen ohne biber, aber nicht alle BibLaTeX-Features werden unterstützt.
+\usepackage[backend=biber, sorting=none, sortlocale=de_DE, style=numeric-comp]{biblatex}
+
+% Verfeinertes Spacing
+\usepackage{microtype}
+
+% AMSmath-Package. Stellt gängige Mathematik-Umgebungen (align u.a.) bereit.
+\usepackage{amsmath}
+% Diverse Symbol-Packages
+\usepackage{amssymb}
+\usepackage{stmaryrd}
+\usepackage{eurosym}
+\usepackage{textcomp}
+% Schöne Links
+\usepackage{url}
+% Intelligente Kommata
+\usepackage{icomma}
+% Intelligente Anführungszeichen
+\usepackage{csquotes}
+% Bessere Datum/Zeitformatierung
+\usepackage{datetime2}
+\DTMsetup{useregional}
+
+% Python code-Highlighting
+\usepackage{listings}
+
+% Glossaries-Package für Abkürzungsverzeichnis und Symbolverzeichnis
+% \usepackage[acronym]{glossaries}
+\usepackage[nonumberlist, automake=immediate]{glossaries}
+\newglossary[sym]{symbolslist}{syi}{syg}{List of Symbols}
+\makeglossaries
+\newglossarystyle{abk_altlong4colheader}{%
+    \setglossarystyle{altlong4colheader}%
+    % 
+    \renewcommand*{\glossaryheader}{%
+        \bfseries Abbreviation
+        & \bfseries Description
+        & \\
+        \hline
+        \\\endhead}%
+        \renewcommand{\glossentry}[2]{% 
+        \glstarget{##1}{\glossentryname{##1}}% 
+        & \glossentrydesc{##1}% 
+        & %\glossentrysymbol{##1}% 
+        \tabularnewline % end of row
+    }%
+}
+
+
+\newglossarystyle{formel_altlong4colheader}{%
+    \setglossarystyle{altlong4colheader}%
+    % 
+    \renewcommand*{\glossaryheader}{%
+        \bfseries Symbol
+        & \bfseries Description
+        & \bfseries Unit
+        & \\
+        \hline
+        \\\endhead}%
+    \renewcommand{\glossentry}[2]{% 
+        \glstarget{##1}{\glossentryname{##1}}% 
+        & \glossentrydesc{##1}% 
+        & \glossentrysymbol{##1}% 
+        \tabularnewline % end of row
+    }%
+}
+
+\input{misc/abbreviations}
+\input{misc/symbols}
+
+\lstset{
+  language=Python,
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{blue},
+  stringstyle=\color{orange},
+  commentstyle=\color{gray},
+  numbers=left,
+  numberstyle=\tiny\color{gray},
+  stepnumber=1,
+  numbersep=5pt,
+  backgroundcolor=\color{white},
+  frame=single,
+  breaklines=true,
+  showstringspaces=false
+}
+
+\usepackage{float}
+\floatstyle{ruled}
+\newfloat{listing}{htbp}{lop}
+\floatname{listing}{Listing}
+
+% Aufgebohrte Farbverwaltung
+\usepackage{xcolor}
+% Import von Grafiken
+\usepackage{graphicx}
+
+% Diverse Formatierungspackages und -einstellungen
+\usepackage[a4paper,left=2.5cm, right=2.5cm,top=3cm, bottom=3cm]{geometry}
+\usepackage{setspace}
+\usepackage[section]{placeins}
+\usepackage[justification=centering, singlelinecheck=false]{caption}
+
+% Subfig erlaubt die Untergliederung von figures in subfigures (-> mehrere Bilder in derselben Abbildung)
+\usepackage{subfig}
+
+% SIUnitX erlaubt einfaches und standardkonformes Setzen von Zahlen mit Einheiten
+\usepackage{siunitx}
+
+% Schöne, bei Bedarf mehrseitige, bunte Tabellen. Mit booktabs sehen die Tabellen druckreif aus. Insbesondere ist die Doku von booktabs lesenswert, da sie einige Hinweise zur Gestaltung guter Tabellen enthält (keine senkrechten Linien!)
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{colortbl}
+\usepackage{booktabs}
+
+% Automatisches Abkürzungsverzeichnis
+\usepackage[printonlyused]{acronym}
+
+% TikZ ist ein pfadbasiertes Grafiktool zum Kodieren von Vektorgrafiken direkt in LaTeX. Es bietet seine eigenen Erweiterungs-Libraries, von denen einige häufig benötigte hier beispielhaft eingebunden sind.
+\usepackage{tikz}
+\usepackage{pgfplots,pgfmath}
+\usetikzlibrary{intersections}
+\usetikzlibrary{shapes.misc,shapes.geometric}
+\usetikzlibrary{fit}
+
+% Package zum leichteren Umgang mit String-Variablen (Wird gebraucht zur Implementierung einiger Automatismen zur Erzeugung des Titelblatts, also bitte nicht entfernen!)
+\usepackage{xstring}
+
+% Hyperref erlaubt es, die Metadaten des fertigen PDF-Dokuments komfortabel automatisch zu setzen.
+\usepackage{hyperref}
+
+\usepackage{textcomp}
+
+% ---SETUP---
+\captionsetup{font=footnotesize}
+\counterwithin{figure}{section}
+\counterwithin{table}{section}
+
+% Ausgelagert in background_setup. Im Allgemeinen sollten die Einstellungen dort nicht verändert werden müssen.
+\input{chapter/99_background_setup}
+
+
+% ---NUTZERSPEZIFISCHES SETUP---
+
+% Setze Standardverzeichnis für im Quelltext referenzierte Grafiken zu './graphic'
+\graphicspath{{graphic/}}
+
+% PGF-Setup
+\pgfplotsset{compat=newest}
+
+% SIUnitX-Setup
+\sisetup{
+  locale=DE,
+	per-mode=symbol,
+}
+
+% Autor- und Titelinformationen
+% Aus diesen Informationen strickt das Skript die Titelseite. Ich habe versucht, alle Fälle abzufangen, um zu vermeiden, dass manuelle Änderungen in Titel.tex nötig sind. Sollte euch etwas auffallen, was nicht abgedeckt ist, sagt mir bitte Bescheid.
+% Folgende Angaben werden direkt so wie angegeben auf der Titelseite verwendet.
+\gerTitle{Bestimmung optimaler Merkmale bei der Gewebedifferenzierung durch optische Sensorik mittels Deep Learning}
+\engTitle{Determination of optimal features in tissue differentiation via optical sensors using deep learning}
+\bothTitle{}
+\author{Shuaike Liu}
+% Für B.Sc.-MedTech sollten beide Matrikelnummern vorkommen. Also 'Stuttgart: 123467\\ Matrikelnummer Tübingen: 123457'
+\matrNr{3596252}
+\course{Elektromobility} 
+
+% 'Universität Stuttgart' für Uni Stuttgart-Studis. 'Universität Stuttgart und der Eberhard Karls Universität Tübingen' für BSc-MedTech-Studis.
+\university{University of Stuttgart}
+% \shorttitle kann verwendet werden, um eine kürzere Version des Arbeitstitels im PDF-Titel zu nutzen. Wird die Auskommentierung beibehalten, wird stattdessen \title verwendet.
+%\shorttitle{}
+% Für thesistype kann zwischen 'stud', 'research', 'bachelor' und 'master' gewählt werden.
+\def\thesistype{research}
+\thesisTypeTitle{\thesistype}
+\thesisType{\thesistype}
+% Für degreetype kann zwischen 'bachelor' und 'master' gewählt werden.
+\def\degreetype{master} 
+\attainedTitle{\degreetype}
+\examiner{Prof. Dr. Georg Rademacher\\% 
+Prof. Dr. Alois Herkommer}
+% Für exPronoun (Prüferpronomen) kann zwischen 'm' (männlich), 'f' (weiblich) und 'p' (Plural) gewählt werden.
+\exPronoun{p}
+\supervisor{Ömer Atmaca, M.Sc.\\%
+	Andrea Rüdinger, M.Sc.}
+% Für svPronoun (Betreuerpronomen) kann zwischen 'm' (männlich), 'f' (weiblich) und 'p' (Plural) gewählt werden.
+\svPronoun{p}
+
+% Während des Schreibens ist ein tagesaktuelles Datum vorteilhaft, zur Abgabe sollte es aber durch das Abgabedatum ersetzt werden. Dazu die \today-Zeile auskommentieren, die \DTMdate-Zeile einkommentieren und das entsprechende Datum eintragen.
+\date{\today}
+%\date{\DTMdate{2022-01-01}}
+
+% Literaturverzeichnis einbinden
+\addbibresource{90_Biblio.bib}
+
+
+% Zeigt Kapitelnamen in Kopfzeile an
+\usepackage{fancyhdr}
+\fancypagestyle{pagestyle0}{%
+	\fancyhf{}  % Clear header and footer
+	\fancyfoot[C]{\thepage}  % Custom footer
+	\renewcommand{\headrulewidth}{0.4pt}  % Line at the header visible
+	\renewcommand{\footrulewidth}{0.4pt}  % Line at the footer visible
+}
+
+\fancypagestyle{pagestyle1}{%
+	\fancyhf{}  % Clear header and footer
+	\fancyhead[L]{\slshape \leftmark}
+	\fancyhead[R]{\slshape \textup{\csname @author\endcsname{}}}
+	\fancyfoot[C]{\thepage}  % Custom footer
+	\renewcommand{\headrulewidth}{0.4pt}  % Line at the header visible
+	\renewcommand{\footrulewidth}{0.4pt}  % Line at the footer visible
+}
+
+
+% Hyperref-Setup (Standard: Trägt oben eingegebene Daten automatisch in sinnvolle Felder ein)
+% ACHTUNG: Keywords sind selbst einzutragen.
+\makeatletter
+\hypersetup{
+  hidelinks,
+  pdfstartview={FitV},
+  pdftitle={\@thesisType: \@shorttitle},
+  pdfauthor={\@author},
+  pdfsubject={\@title},
+  pdfkeywords={LaTeX, ITO, Template}
+}
+\makeatother
+
+% Nutze \includeonly, um nur bestimmte includes beim Kompilieren mit einzuschließen. ACHTUNG: Auskommentieren oder ergänzen, wenn weitere Kapitel eingefügt werden!
+%\includeonly{03_Hinweise, 10_Grundlagen, 20_Vorgehen}
+
+
+% ---DOKUMENT---
+
+% Der eigentliche Text wird in Form von separaten tex-Files, die jeweils ein Kapitel enthalten, eingebunden.
+% Damit das funktioniert, müssen die betreffenden Dateien in demselben Verzeichnis wie die Master-Datei liegen und die in den \include-Anweisungen angegebenen Namen haben.
+
+\newacronym{ito}{ITO}{Institut für Technische Optik}
+\glsadd{pca}
+\glsadd{feaselnet}
+\glsadd{loocv}
+\glsadd{foi}
+\glsadd{wb}
+\glsadd{gpu}
+\glsadd{cpu}
+
+% Force list of symbols to be printed
+\glsadd{lambda}
+\glsadd{b}
+\glsadd{w}
+\glsadd{f}
+\glsadd{L}
+\glsadd{alpha}
+\glsadd{M}
+\glsadd{1P}
+\glsadd{e}
+\glsadd{X}
+\glsadd{Xi}
+\glsadd{FOI}
+\glsadd{H}
+\glsadd{wien}
+\glsadd{T}
+\glsadd{x}
+\glsadd{W}
+\glsadd{F}
+\glsadd{P}
+\glsadd{I_P}
+
+
+\begin{document}
+\pagenumbering{roman}
+
+% Titel.tex sollte nicht verändert werden müssen. Das Deckblatt wird mit den oben angegebenen Daten über Autor, Titel etc. automatich ausgefüllt.
+\input{chapter/01_Titel}
+
+\newpage
+\pagestyle{pagestyle0}
+\input{chapter/02_Versicherung}
+
+\newpage
+
+\input{chapter/Abstract}
+
+\newpage
+
+\input{chapter/Kurzfassung}
+
+\newpage
+\pagestyle{pagestyle1}
+\onehalfspacing
+\tableofcontents
+
+\newpage
+
+\setlength{\glsdescwidth}{0.6\hsize} 
+\glsfindwidesttoplevelname
+\setglossarystyle{abk_altlong4colheader}
+\printglossary[type=\acronymtype, style=abk_altlong4colheader, title={List of Abbreviations}] %mcolalttree 
+
+\newpage
+
+\setlength{\glsdescwidth}{0.6\hsize} 
+\glsfindwidesttoplevelname
+\setglossarystyle{formel_altlong4colheader}
+\printglossary[type=symbolslist, title={List of Symbols}, nonumberlist]
+
+\newpage
+
+\listoffigures
+
+\newpage
+
+\listoftables
+
+\newpage
+
+\lstlistoflistings
+
+\newpage
+
+\pagenumbering{arabic}
+
+\include{chapter/03_1_Introduction}
+
+\newpage
+
+\include{chapter/04_Theoretical_Background}
+
+\newpage
+
+\include{chapter/05_FeaSel-Net}
+
+\newpage
+
+\include{chapter/06_Methods}
+
+\newpage
+
+\include{chapter/07_Results}
+
+\newpage
+
+\include{chapter/08_Discussion}
+
+\newpage
+
+\include{chapter/09_Outlook}
+
+
+
+% ---BIBLIO---
+
+\printbibliography
+
+\end{document}

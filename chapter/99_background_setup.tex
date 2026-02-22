@@ -1,0 +1,139 @@
+% ---SETUP---
+% Im Allgemeinen sollte hier drin nichts verändert werden müssen. Wenn hier Fehler auftreten oder allgemein gültige Anpassungen nötig werden, informiert mich bitte unbedingt.
+
+% Definiere \TikZ analog zu \LaTeX
+\newcommand{\TikZ}{Ti\textit{k}Z}
+
+% Mappe "€" auf der Tastatur auf das Euro-Symbol des eurosym-Packages
+\DeclareUnicodeCharacter{20AC}{\euro}
+
+% Setup zum Absatz-Spacing
+\setlength{\parindent}{0mm}
+\parskip 10pt
+
+% Nummeriere Gleichungen auf Section-Ebene
+\numberwithin{equation}{section}
+
+% Definiere zusätzliche eigene Felder (für Matr. Nr., Betreuer etc. Funktionieren analog zu den eingebauten \author, \title etc.)
+% Alle Felder werfen Fehler, wenn sie nicht in der Präambel gesetzt werden (siehe unten), bis auf \shorttitle, das durch \title ersetzt wird.
+% Die Felder @courseString, @matrNrString, @thesistype, @exalias und @svalias werden von weiter unten definierten Automatismen gefüllt. Alle anderen werden durch die jeweiligen Setzbefehle direkt verändert.
+\makeatletter
+% Definiere Felder
+\newcommand{\@shorttitle}{\@title}
+\newcommand{\@course}{\@latex@error{No \noexpand\course given}\@ehc}
+\newcommand{\@matrNr}{\@latex@error{No \noexpand\matrNr given}\@ehc}
+\newcommand{\@examiner}{\@latex@error{No \noexpand\supervisor given}\@ehc}
+\newcommand{\@exalias}{\@latex@error{No \noexpand\svalias given}\@ehc}
+\newcommand{\@supervisor}{\@latex@error{No \noexpand\supervisor given}\@ehc}
+\newcommand{\@svalias}{\@latex@error{No \noexpand\svalias given}\@ehc}
+\newcommand{\@thesisType}{\@latex@error{No \noexpand\thesisType given}\@ehc}
+\newcommand{\@attainedTitle}{}
+\newcommand{\@university}{}
+\newcommand{\@thesisTypeTitle}{}
+\newcommand{\@gerTitle}{}
+\newcommand{\@engTitle}{}
+\newcommand{\@bothTitle}{}
+% Definiere untenstehende Felder anhand gewählter Sprache
+\newcommand{\@matrNrString}{%
+  \iflanguage{english}{Matriculation Number}{%
+    \iflanguage{ngerman}{Matrikelnummer}{\textcolor{red}{Unsupported Language}}%
+  }
+}
+\newcommand{\@courseString}{%
+  \iflanguage{english}{in the Study Program}{%
+    \iflanguage{ngerman}{im Studiengang}{\textcolor{red}{Unsupported Language}}%
+  }
+}
+\newcommand{\@attainedTitleString}{%
+	\iflanguage{english}{For Obtaining the Degree}{%
+		\iflanguage{ngerman}{zur Erlangung des Grades}{\textcolor{red}{Unsupported Language}}%
+	}
+}
+\newcommand{\@universityString}{%
+	\iflanguage{english}{at the}{%
+		\iflanguage{ngerman}{an der}{\textcolor{red}{Unsupported Language}}%
+	}
+}
+
+% Normale Setzbefehle
+\newcommand{\shorttitle}[1]{\renewcommand{\@shorttitle}{#1}}
+\newcommand{\course}[1]{\renewcommand{\@course}{#1}}
+\newcommand{\matrNr}[1]{\renewcommand{\@matrNr}{#1}}
+\newcommand{\examiner}[1]{\renewcommand{\@examiner}{#1}}
+\newcommand{\supervisor}[1]{\renewcommand{\@supervisor}{#1}}
+\newcommand{\university}[1]{\renewcommand{\@university}{#1}}
+\newcommand{\gerTitle}[1]{\renewcommand{\@gerTitle}{#1}}
+\newcommand{\engTitle}[1]{\renewcommand{\@engTitle}{#1}}
+% Setzbefehle auf Basis von Variablen
+\newcommand{\exPronoun}[1]{%
+  \IfStrEqCase{#1}{%
+    {m}{\iflanguage{english}{\renewcommand{\@exalias}{Examiner}}{%
+      \iflanguage{ngerman}{\renewcommand{\@exalias}{Prüfer}}{\renewcommand{\@exalias}{\textcolor{red}{Unsupported Language}}}}}%
+    {f}{\iflanguage{english}{\renewcommand{\@exalias}{Examiner}}{%
+      \iflanguage{ngerman}{\renewcommand{\@exalias}{Prüferin}}{\renewcommand{\@exalias}{\textcolor{red}{Unsupported Language}}}}}%
+    {p}{\iflanguage{english}{\renewcommand{\@exalias}{Examiners}}{%
+      \iflanguage{ngerman}{\renewcommand{\@exalias}{Prüfer}}{\renewcommand{\@exalias}{\textcolor{red}{Unsupported Language}}}}}%
+  }[\@latex@error{\noexpand\exPronoun needs to be one of m(ale), f(emale) or p(lural)}\@ehc]
+}
+\newcommand{\svPronoun}[1]{%
+  \IfStrEqCase{#1}{%
+    {m}{\iflanguage{english}{\renewcommand{\@svalias}{Supervisor}}{%
+      \iflanguage{ngerman}{\renewcommand{\@svalias}{Betreuer}}{\renewcommand{\@thesisType}{\textcolor{red}{Unsupported Language}}}}}%
+    {f}{\iflanguage{english}{\renewcommand{\@svalias}{Supervisor}}{%
+      \iflanguage{ngerman}{\renewcommand{\@svalias}{Betreuerin}}{\renewcommand{\@thesisType}{\textcolor{red}{Unsupported Language}}}}}%
+    {p}{\iflanguage{english}{\renewcommand{\@svalias}{Supervisors}}{%
+      \iflanguage{ngerman}{\renewcommand{\@svalias}{Betreuer}}{\renewcommand{\@thesisType}{\textcolor{red}{Unsupported Language}}}}}%
+  }[\@latex@error{\noexpand\svpronoun needs to be one of m(ale), f(emale) or p(lural)}\@ehc]
+}
+\newcommand{\bothTitle}[1]{%
+	\iflanguage{english}
+	{\renewcommand{\@bothTitle}{\fontsize{18pt}{30pt}\selectfont\textbf{\@engTitle}\vfill\fontsize{15pt}{26pt}\selectfont\textit{\@gerTitle}}}
+	{\iflanguage{ngerman}{\renewcommand{\@bothTitle}{\fontsize{18pt}{30pt}\selectfont\textbf{\@gerTitle}\vfill\fontsize{15pt}{26pt}\selectfont\textit{\@engTitle}}}{\renewcommand{\@title}{\textcolor{red}{Unsupported Language}}}}
+}
+\newcommand{\thesisTypeTitle}[1]{%
+  \IfStrEqCase{#1}{%
+    {bachelor}{\iflanguage{english}{%
+    		\renewcommand{\@thesisTypeTitle}{\fontsize{14pt}{26pt}\selectfont\textbf{\textls[50]Bachelor Thesis}\\\fontsize{13pt}{24pt}
+    			\selectfont\@attainedTitleString\\\fontsize{14pt}{24pt}
+    			\selectfont\textbf{\textls[50]{\@attainedTitle}}}}{%
+      \iflanguage{ngerman}{\renewcommand{\@thesisTypeTitle}{\fontsize{14pt}{26pt}
+      		\selectfont\textbf{\textls[50]Bachelorarbeit}\\\fontsize{13pt}{24pt}
+      		\selectfont\@attainedTitleString\\\fontsize{14pt}{24pt}
+      		\selectfont\textbf{\textls[50]{\@attainedTitle}}}}{\renewcommand{\@thesisTypeTitle}{\textcolor{red}{Unsupported Language}}}}}%
+    {master}{\iflanguage{english}{\renewcommand{\@thesisTypeTitle}{\fontsize{14pt}{26pt}
+    		\selectfont\textbf{\textls[50]Master Thesis}\\\fontsize{13pt}{24pt}
+    		\selectfont\@attainedTitleString\\\fontsize{14pt}{24pt}
+    		\selectfont\textbf{\textls[50]{\@attainedTitle}}}}{%
+      \iflanguage{ngerman}{\renewcommand{\@thesisTypeTitle}{\fontsize{14pt}{26pt}
+      		\selectfont\textbf{\textls[50]Masterarbeit}\\\fontsize{13pt}{24pt}
+      		\selectfont\@attainedTitleString\\\fontsize{14pt}{24pt}
+      		\selectfont\textbf{\textls[50]{\@attainedTitle}}}}{\renewcommand{\@thesisTypeTitle}{\textcolor{red}{Unsupported Language}}}}}%
+    {stud}{\iflanguage{english}{\renewcommand{\@thesisTypeTitle}{\fontsize{14pt}{26pt}
+    			\selectfont\textbf{\textls[50]Term Paper}}}{%
+      \iflanguage{ngerman}{\renewcommand{\@thesisTypeTitle}{\fontsize{14pt}{26pt}
+      		\selectfont\textbf{\textls[50]Studienarbeit}}}{\renewcommand{\@thesisTypeTitle}{\textcolor{red}{Unsupported Language}}}}}%
+      {research}{\iflanguage{english}{\renewcommand{\@thesisTypeTitle}{\fontsize{14pt}{26pt}
+      			\selectfont\textbf{\textls[50]Research Thesis}}}{%
+      \iflanguage{ngerman}{\renewcommand{\@thesisTypeTitle}{\fontsize{14pt}{26pt}
+      		\selectfont\textbf{\textls[50]Forschungsarbeit}}}{\renewcommand{\@thesisTypeTitle}{\textcolor{red}{Unsupported Language}}}}}%
+  }[\@latex@error{\noexpand\thesisType needs to be one of stud, research, bachelor, or master}\@ehc]
+}
+\newcommand{\thesisType}[1]{%
+	\IfStrEqCase{#1}{%
+		{bachelor}{\iflanguage{english}{\renewcommand{\@thesisType}{Bachelor Thesis}}{%
+				\iflanguage{ngerman}{\renewcommand{\@thesisType}{Bachelorarbeit}}{\renewcommand{\@thesisType}{\textcolor{red}{Unsupported Language}}}}}%
+		{master}{\iflanguage{english}{\renewcommand{\@thesisType}{Master Thesis}}{%
+				\iflanguage{ngerman}{\renewcommand{\@thesisType}{Masterarbeit}}{\renewcommand{\@thesisType}{\textcolor{red}{Unsupported Language}}}}}%
+		{stud}{\iflanguage{english}{\renewcommand{\@thesisType}{Student Research Thesis}}{%
+				\iflanguage{ngerman}{\renewcommand{\@thesisType}{Studienarbeit}}{\renewcommand{\@thesisType}{\textcolor{red}{Unsupported Language}}}}}%
+		{research}{\iflanguage{english}{\renewcommand{\@thesisType}{Research Thesis}}{%
+				\iflanguage{ngerman}{\renewcommand{\@thesisType}{Forschungsarbeit}}{\renewcommand{\@thesisType}{\textcolor{red}{Unsupported Language}}}}}%
+	}[\@latex@error{\noexpand\thesisType needs to be one of stud, research, bachelor, or master}\@ehc]
+}
+\newcommand{\attainedTitle}[1]{%
+	\IfStrEqCase{#1}{%
+		{bachelor}{\renewcommand{\@attainedTitle}{Bachelor of Science (B.Sc.)}}%
+		{master}{\renewcommand{\@attainedTitle}{Master of Science (M.Sc.)}}%
+	}[\@latex@error{\noexpand\attainedTitle needs to be one of bachelor or master}\@ehc]
+}
+\makeatother

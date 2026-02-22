@@ -1,0 +1,30 @@
+\section*{Abstract}
+% \addcontentsline{toc}{section}{Abstract}
+
+Hyperspectral imaging offers rich spectral information across hundreds of contiguous bands, 
+making it a powerful tool for biomedical classification tasks. However, the high dimensionality of HSI 
+data poses challenges such as increased computational cost and redundancy, and places 
+demands on acquisition hardware, affecting factors like storage, miniaturization, and acquisition speed. 
+This work investigates the extension and application of FeaSel-Net, a feature selection framework for 
+artifical neuronal networks, for reducing input dimensionality in hyperspectral image classification tasks.
+
+Originally designed for 1D data, FeaSel-Net is adapted here for multidimensional hyperspectral cubes, 
+enabling end-to-end spectral feature selection within Convolutional neural network-based 
+classification pipelines. Experiments 
+were performed using the HeiPorSPECTRAL dataset of annotated pig organ images. Two lightweight 
+architectures, a VGG-like and a ResNet model, were explored and optimized through \textsc{Bayes}ian 
+hyperparameter tuning. The proposed framework reliably identified compact sets of informative wavelengths, 
+achieving classification accuracy on par or above with full-spectrum models while significantly reducing data 
+load.
+
+To assess generalization, the new FeaSel-Net framework was further applied to a secondary multispectral 
+satelite dataset for ambient temperature classification in outdoor field conditions. Despite the absence 
+of thermal infrared wavelengths, the method successfully identified spectral bands indirectly related to 
+temperature, mostly through the content of water vapor in the atmosphere, demonstrating its adaptability 
+to different tasks and domains.
+
+The results highlight the effectiveness of learned spectral selection for HSI data, offering both 
+practical dimensionality reduction and improved interpretability. The thesis concludes that FeaSel-Net 
+constitutes a robust and transferable approach for feature selection in high-dimensional imaging contexts, 
+laying groundwork for future research on real-time deployment and cross-domain generalization.
+

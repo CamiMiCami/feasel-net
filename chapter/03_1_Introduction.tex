@@ -1,0 +1,47 @@
+\section{Introduction}
+\label{ch:Introduction}
+
+Gynecological and urological cancers are among the most prevalent cancer types in both men and women~\cite{cancer_stat}. Recent 
+developments indicate that the incidence of these cancer types is continuing to rise~\cite{cancer_stat2, cancer_stat3}. This 
+underscores the importance of achieving rapid and reliable diagnoses. Traditional diagnostic methods, 
+such as the Pap test for cervical cancer and the Prostate-Specific Antigen test for prostate cancer, 
+are invasive, cost-, and time-consuming. Although advancements in liquid biopsies offer a less invasive 
+alternative~\cite{liquid_biopsy}, there remains a need for a diagnostic approach that is real-time, cost-effective, 
+minimally invasive, and labor-free. Optical imaging, which has become increasingly important in the fields 
+of medicine and biology over the last decade, presents a promising solution to these requirements by enabling 
+precise localization and segmentation of cancerous tissues without the need for surgical interventions.
+
+Among various optical imaging techniques, \gls{hsi} has emerged as a powerful tool for 
+capturing detailed spectral information across numerous wavelengths, allowing for precise tissue differentiation in a non-invasive manner~\cite{non-invasive}. 
+By analyzing spectral signatures, HSI has shown potential in medical diagnostics, particularly in detecting cancerous 
+tissues. However, the high-dimensional nature of hyperspectral data presents significant challenges, such as large 
+storage requirements, increased computational complexity, and spectral redundancy, which impact both the acquisition 
+hardware and the performance of classification algorithms~\cite{hsi1, hsi2, non-invasive}. The increased computational burden can 
+lead to higher latency in the overall system. In latency-critical applications, it is essential to perform efficient 
+feature selection to reduce data dimensionality while retaining critical information. This ensures that the combined 
+pipeline comprising hardware data capturing and software for classification remains low in latency.
+
+
+Feature selection techniques aim to retain the most informative features while discarding redundant or less 
+relevant spectral bands. Despite their importance, selecting optimal wavelengths in HSI remains a challenging 
+problem due to the high-dimensionality of data and the lack of well-established guidelines in the literature~\cite{featureselectionHSI}. 
+Addressing this issue is important for enhancing the efficiency and accuracy of classification tasks involving 
+hyperspectral data, particularly in biomedical applications where precise tissue differentiation is essential.
+
+A promising solution to the feature selection problem in machine learning is the \textit{FeaSel-Net} framework, 
+originally introduced by \textsc{Fischer} \textit{et al.} in 2022~\cite{feasel}. FeaSel-Net utilizes a recursive pruning 
+mechanism to enhance feature selection within neural networks, improving model efficiency and interpretability. 
+However, its application has so far been limited to one-dimensional datasets, restricting its usability in 
+more complex data structures such as hyperspectral images. Given the multi-dimensional nature of hyperspectral 
+data, extending FeaSel-Net to handle such data effectively is a logical step toward improving its 
+applicability in real-world scenarios.
+
+This work aims to adapt and extend FeaSel-Net for feature selection in HSI data, specifically 
+for the classification of pig organs. Since real-world biomedical hyperspectral datasets are not always readily available, 
+this study utilizes a dataset captured from pig organs as an intermediate step in validating the proposed approach~\cite{heiporspectral}. 
+The modifications introduced in this work focus on enabling FeaSel-Net to process high-dimensional data efficiently, 
+optimizing its pruning mechanism, and ensuring seamless integration within deep learning architectures. The goal is to 
+maintain classification accuracy while reducing computational overhead by selecting only the most relevant spectral features, 
+ultimately improving the interpretability and usability of hyperspectral models in biomedical contexts. To further assess the 
+general applicability of the feature selection mechanism, an additional field dataset~\cite{field_data} with ambient temperature as the 
+target variable is used to explore FeaSel-Net's usability beyond the biomedical domain.

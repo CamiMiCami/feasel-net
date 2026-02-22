@@ -1,0 +1,31 @@
+\section*{Zusammenfassung}
+
+Hyperspektrale Bildgebung liefert detaillierte spektrale Informationen über Hunderte von kontinuierlichen 
+Wellenlängenbereichen hinweg und ist daher ein leistungsfähiges Werkzeug für biomedizinische 
+Klassifikationsaufgaben. Die hohe Dimensionalität der Daten stellt jedoch Herausforderungen dar, etwa 
+erhöhte Rechenkosten, Redundanz sowie Anforderungen an die Aufnahmetechnik, insbesondere in Bezug auf 
+Speicherbedarf, Miniaturisierung und Aufnahmegeschwindigkeit. Diese Arbeit untersucht die Erweiterung und 
+Anwendung von FeaSel-Net, einem Framework zur Merkmalsauswahl für künstliche neuronale Netze, um die 
+Eingabedimensionalität in hyperspektralen Klassifikationsaufgaben effizient zu reduzieren.
+
+FeaSel-Net wurde ursprünglich für eindimensionale Daten entwickelt und in dieser Arbeit auf mehrdimensionale 
+hyperspektrale Bilddaten erweitert. Dadurch wird eine spektrale Merkmalsauswahl direkt in 
+Convolutional-Neural-Network-basierten Klassifikationspipelines ermöglicht. Die Experimente wurden mit dem 
+HeiPorSPECTRAL-Datensatz durchgeführt, der annotierte Organcubes von Schweinen enthält. Zwei kompakte 
+Netzwerkarchitekturen, ein VGG-ähnliches und ein ResNet Modell, wurden mittels \textsc{Bayes}'sche 
+Hyperparameteroptimierung trainiert. Das FeaSel-Net-Framework konnte zuverlässig eine reduzierte, aber 
+informative Menge an Wellenlängen identifizieren und erreichte Klassifikationsgenauigkeiten, die mit 
+Modellen auf Basis des vollen Spektrums vergleichbar oder besser waren bei gleichzeitig deutlich 
+geringerer Datenmenge.
+
+Zur Bewertung der Generalisierbarkeit wurde das erweiterte FeaSel-Net außerdem auf einen zweiten, 
+multispektralen Satellitendatensatz angewendet, der zur Klassifikation von Umgebungstemperaturen unter 
+Freilandbedingungen dient. Trotz fehlender thermaler Infrarotbereiche konnte das Modell spektrale Kanäle 
+identifizieren, die indirekt mit Temperatur zusammenhängen, überwiegend über atmosphärischen Wasserdampf, 
+was die Anpassungsfähigkeit des Ansatzes an unterschiedliche Aufgaben und Domänen unterstreicht.
+
+Die Ergebnisse zeigen, dass die lernbasierte spektrale Merkmalsauswahl nicht nur eine effektive 
+Dimensionsreduktion ermöglicht, sondern auch die Interpretierbarkeit verbessert. Die Arbeit kommt zu dem 
+Schluss, dass FeaSel-Net ein robustes und übertragbares Verfahren zur Merkmalsauswahl in hochdimensionalen 
+Bildgebungsanwendungen darstellt und somit eine vielversprechende Grundlage für zukünftige Forschung zu 
+Echtzeitanwendungen und domänenübergreifender Generalisierung bietet.
